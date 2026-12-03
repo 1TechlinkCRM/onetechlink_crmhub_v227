@@ -2,8 +2,9 @@
 
 ## Product intent & audience
 
-- Next.js app backed by Supabase; database schema includes users, tickets, campaigns, and social posts — suggests a social media/campaign management tool (e.g., scheduling or tracking social content), audience not yet confirmed.
-- User migrated from another AI platform where they linked Supabase via a connector; expects a similar connector-based workflow here.
+- **1Techlink CRM** — unified operations web app: support ticketing (with SLA math), marketing campaigns, social media publishing, contacts/vendors, projects, surveys, form builder, admin user management.
+- Branded around Lagos, Nigeria; three workspaces: 1Tech Academy, Qwikkie, 1TECHLINK Ltd.
+- Internal team users (~12 roles: CRM Admin, Customer Support, BDM variants, Head of Digital Media, System Admin, etc.).
 
 ## Brand personality & voice
 
@@ -11,18 +12,18 @@
 
 ## Visual design & UX direction
 
-- No design or UX context inferred yet.
+- Tailwind CSS with a token-based design system; Plus Jakarta Sans typography; Recharts for charts; Heroicons/lucide icons; toast notifications.
+- Role-driven navigation: central shell loads user profile, filters sidebar/pages by role; live role changes without refresh.
 
 ## Decisions, constraints & rationale
 
-- Supabase is the backend/data layer; a Supabase client setup exists in the project code, so the app only needs env values to connect.
-- A `.env` file (holding Supabase URL + anon key) existed earlier in the session but was found missing from disk afterward — cause unknown. It was intentionally hidden from the code explorer file list while present; the app reads its values normally at runtime.
-- Reconnection path agreed with user: connect via Bolt's built-in Supabase connector (database icon → Advanced tab → connect account → select existing project → Connect project). Bolt then fills in connection settings automatically, eliminating the need to manually recreate the missing `.env`.
-- Constraint: attaching an existing Supabase database requires a Bolt Pro or Teams plan; free plan only offers Bolt's managed database. User must connect their own project rather than create a fresh Bolt database, since the schema lives in Supabase and replacing/overwriting could lose data.
+- Stack: Next.js 15 / React 19, ~32 pages + 9 server routes, deployed on Netlify; Supabase for auth (email/password) and database (schema via 53 SQL setup files, Aug–Nov 2026).
+- Auth is deliberately strict: no session persistence on tab close, 15-min inactivity → Offline, admins can remotely sign users out by deactivating profiles.
+- Data access: one large service file (~90+ functions) calling Supabase directly from the browser; safety enforced by database-level rules. Two hand-built mini stores (CRM data, form builder) instead of a state library.
+- Social module is the most engineered: per-platform publishers (Facebook/Instagram/LinkedIn/X), daily posting limits, approval → scheduled → published workflow, background publisher with double-post protection.
 
 ## Open questions & assumptions
 
-- Confirm whether Supabase is used for auth, database, or both (schema suggests database at minimum).
-- Cause of the `.env` disappearance is unresolved (mitigated by connector approach).
-- Exact product purpose and target audience still to be confirmed.
-- Whether the user is on (or will upgrade to) a Bolt Pro/Teams plan for the Supabase connector.
+- Whether user is on Bolt Pro/Teams for the Supabase connector (`.env` disappearance mitigated via connector).
+- Whether user wants the admin backdoor routes removed/locked (assistant offered this as first fix; no confirmation yet).
+- Exact priority order for addressing the codebase debt items.
