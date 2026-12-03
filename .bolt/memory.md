@@ -2,7 +2,7 @@
 
 ## Product intent & audience
 
-- Project is a Next.js app (framework confirmed); details of purpose not yet established.
+- Next.js app backed by Supabase; database schema includes users, tickets, campaigns, and social posts — suggests a social media/campaign management tool (e.g., scheduling or tracking social content), audience not yet confirmed.
 
 ## Brand personality & voice
 
@@ -14,10 +14,12 @@
 
 ## Decisions, constraints & rationale
 
-- Project includes a `.env` file in the repo root (~1 KB), containing secrets (e.g., Supabase keys); it is intentionally hidden from the code explorer file list, and the app reads its values normally at runtime.
-- Supabase appears to be part of the stack (referenced in env secrets).
+- Supabase is the backend/data layer; a Supabase client setup exists in the project code, so the app only needs env values to connect.
+- A `.env` file (holding Supabase URL + anon key) existed earlier in the session but was found missing from disk afterward — cause unknown. It was intentionally hidden from the code explorer file list while present; the app reads its values normally at runtime.
+- Reconnection path agreed with user: obtain Project URL + anon key from Supabase dashboard (Settings → API / Connect) and recreate `.env` (kept hidden); alternative is restoring from Version History.
 
 ## Open questions & assumptions
 
-- Assumption: Supabase is the backend/data layer; confirm whether it's used for auth, database, or both.
-- Product purpose, target audience, and design direction are still unknown.
+- Confirm whether Supabase is used for auth, database, or both (schema suggests database at minimum).
+- Cause of the `.env` disappearance is unresolved.
+- Exact product purpose and target audience still to be confirmed.
