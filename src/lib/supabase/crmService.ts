@@ -24,6 +24,8 @@ export interface TicketRow {
   resolved_at?: string | null;
   sla_deadline?: string;
   sla_minutes_left: number;
+  brand?: string;
+  csat_score?: number | null;
   created_by?: string;
   created_at: string;
   updated_at: string;

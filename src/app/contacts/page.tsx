@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AppLayout from '@/components/AppLayout';
 import Icon from '@/components/ui/AppIcon';
-import { crmStore } from '@/lib/crmStore';
+import { crmStore, ROLE_FIXED_BRAND, UserRole } from '@/lib/crmStore';
 import { createClient } from '@/lib/supabase/client';
 
 type BrandView = string;
@@ -22,12 +22,14 @@ interface CRMUser {
   generated_password: string | null;
 }
 
-const CRM_ROLES = ['Customer Support', 'Head of Customer Support', 'Social Media Manager', 'BDM_Support', 'BDM', 'Digital Marketing', 'Head of Digital Media', 'Management'];
+const CRM_ROLES = ['Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'Head of Customer Support', 'Social Media Manager', 'BDM_Support', 'BDM', 'Digital Marketing', 'Head of Digital Media', 'Management'];
 const ALL_DEPARTMENTS = ['Digital Marketing', 'BDM', 'Customer Care Representative', 'Management'];
 
 const roleColors: Record<string, string> = {
   'CRM Admin': 'bg-purple-100 text-purple-700',
   'Customer Support': 'bg-blue-100 text-blue-700',
+  'Customer Support 1Tech Academy': 'bg-purple-100 text-purple-700',
+  'Customer Support Qwikkie': 'bg-orange-100 text-orange-700',
   'BDM': 'bg-green-100 text-green-700',
   'Digital Marketing': 'bg-amber-100 text-amber-700',
   'Head of Digital Media': 'bg-rose-100 text-rose-700',
@@ -679,7 +681,7 @@ function ContactsPageInner() {
                     {/* L2 nodes */}
                     {[
                       { title: 'Head of Digital Media', icon: 'MegaphoneIcon', bg: 'bg-amber-50', border: 'border-amber-300', iconColor: 'text-amber-600', textColor: 'text-amber-800', subs: ['Digital Marketing', 'Social Media Manager'], subBg: 'bg-amber-50/70', subBorder: 'border-amber-200', subDot: 'bg-amber-400' },
-                      { title: 'Head of Customer Support', icon: 'ChatBubbleLeftRightIcon', bg: 'bg-blue-50', border: 'border-blue-300', iconColor: 'text-blue-600', textColor: 'text-blue-800', subs: ['Customer Support'], subBg: 'bg-blue-50/70', subBorder: 'border-blue-200', subDot: 'bg-blue-400' },
+                      { title: 'Head of Customer Support', icon: 'ChatBubbleLeftRightIcon', bg: 'bg-blue-50', border: 'border-blue-300', iconColor: 'text-blue-600', textColor: 'text-blue-800', subs: ['1Tech Academy Support — Customer Support 1Tech Academy', 'Qwikkie Support — Customer Support Qwikkie'], subBg: 'bg-blue-50/70', subBorder: 'border-blue-200', subDot: 'bg-blue-400' },
                       { title: 'BDM', icon: 'BriefcaseIcon', bg: 'bg-green-50', border: 'border-green-300', iconColor: 'text-green-600', textColor: 'text-green-800', subs: ['BDM Support'], subBg: 'bg-green-50/70', subBorder: 'border-green-200', subDot: 'bg-green-400' },
                       { title: 'System Admin', icon: 'CogIcon', bg: 'bg-gray-50', border: 'border-gray-300', iconColor: 'text-gray-600', textColor: 'text-gray-800', subs: [], subBg: '', subBorder: '', subDot: '' },
                     ].map((node) => (
@@ -1023,7 +1025,10 @@ function ContactsPageInner() {
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Assign Role *</label>
                 <select
                   value={userForm.role}
-                  onChange={e => setUserForm(f => ({ ...f, role: e.target.value }))}
+                  onChange={e => {
+                    const role = e.target.value as UserRole;
+                    setUserForm(f => ({ ...f, role, brand: ROLE_FIXED_BRAND[role] || f.brand }));
+                  }}
                   className={`w-full px-3 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary ${userFormErrors.role ? 'border-red-400' : 'border-border'}`}
                 >
                   {CRM_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
@@ -1104,7 +1109,10 @@ function ContactsPageInner() {
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Role *</label>
                 <select
                   value={editForm.role}
-                  onChange={e => setEditForm(f => ({ ...f, role: e.target.value }))}
+                  onChange={e => {
+                    const role = e.target.value as UserRole;
+                    setEditForm(f => ({ ...f, role, brand: ROLE_FIXED_BRAND[role] || f.brand }));
+                  }}
                   className={`w-full px-3 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary ${editErrors.role ? 'border-red-400' : 'border-border'}`}
                 >
                   {CRM_ROLES.map(r => <option key={r} value={r}>{r}</option>)}

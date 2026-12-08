@@ -4,7 +4,7 @@ import AppLayout from '@/components/AppLayout';
 import Icon from '@/components/ui/AppIcon';
 import { crmStore } from '@/lib/crmStore';
 import { createClient } from '@/lib/supabase/client';
-import { fetchTickets, updateTicketStatus, assignTicketToAgent, addTicketHistory, TicketRow, normalizeTicketStatus, formatHoursFromMinutes, ticketFirstResponseMins, ticketResolutionMins, averageMins } from '@/lib/supabase/crmService';
+import { fetchTickets, updateTicketStatus, assignTicketToAgent, addTicketHistory, TicketRow, normalizeTicketStatus, isClosedTicketStatus, formatHoursFromMinutes, ticketFirstResponseMins, ticketResolutionMins, averageMins } from '@/lib/supabase/crmService';
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 interface AgentProfile {
@@ -13,6 +13,7 @@ interface AgentProfile {
   email: string;
   is_active: boolean;
   role: string;
+  brand: string;
   department: string;
   created_at: string;
   assignedTickets: number;
@@ -60,6 +61,81 @@ function formatTime(minutes: number): string {
   return formatHoursFromMinutes(minutes);
 }
 
+// Shared per-brand metric computation used by the overview and comparison sections
+function metricsFor(tickets: TicketRow[]) {
+  const total = tickets.length;
+  const resolved = tickets.filter(t => isClosedTicketStatus(t.status)).length;
+  const escalated = tickets.filter(t => normalizeTicketStatus(t.status) === 'Escalated').length;
+  const slaBreached = tickets.filter(t => t.sla_minutes_left < 0).length;
+  const csatRatings = tickets.map(t => t.csat_score).filter((s): s is number => typeof s === 'number' && s > 0);
+  return {
+    total,
+    resolved,
+    resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
+    avgResponseMins: averageMins(tickets.map(t => ticketFirstResponseMins(t as any))) ?? 0,
+    avgResolutionMins: averageMins(tickets.map(t => ticketResolutionMins(t as any))) ?? 0,
+    slaCompliance: total > 0 ? Math.round(((total - slaBreached) / total) * 100) : 100,
+    csat: csatRatings.length > 0 ? parseFloat((csatRatings.reduce((a, b) => a + b, 0) / csatRatings.length).toFixed(1)) : 0,
+    escalationRate: total > 0 ? Math.round((escalated / total) * 100) : 0,
+  };
+}
+
+const SUPPORT_BRANDS = ['1Tech Academy', 'Qwikkie'] as const;
+
+// Brand Performance Comparison — 1Tech Academy vs Qwikkie across key KPIs
+function BrandComparison({ tickets, agents }: { tickets: TicketRow[]; agents: AgentProfile[] }) {
+  const rows: { label: string; values: string[] }[] = SUPPORT_BRANDS.map(() => ({ label: '', values: [] }));
+  const brandStats = SUPPORT_BRANDS.map(brand => {
+    const brandTickets = tickets.filter(t => t.brand === brand);
+    const m = metricsFor(brandTickets);
+    const brandAgents = agents.filter(a => a.brand === brand);
+    return { brand, m, agentCount: brandAgents.filter(a => a.is_active).length, agentTotal: brandAgents.length };
+  });
+  const comparisonRows: { label: string; values: string[] }[] = [
+    { label: 'Ticket Volume', values: brandStats.map(s => String(s.m.total)) },
+    { label: 'Resolved', values: brandStats.map(s => String(s.m.resolved)) },
+    { label: 'Resolution Rate', values: brandStats.map(s => `${s.m.resolutionRate}%`) },
+    { label: 'Avg First Response', values: brandStats.map(s => formatTime(s.m.avgResponseMins)) },
+    { label: 'Avg Resolution', values: brandStats.map(s => formatTime(s.m.avgResolutionMins)) },
+    { label: 'SLA Compliance', values: brandStats.map(s => `${s.m.slaCompliance}%`) },
+    { label: 'CSAT', values: brandStats.map(s => s.m.csat > 0 ? `${s.m.csat}/5` : '—') },
+    { label: 'Escalation Rate', values: brandStats.map(s => `${s.m.escalationRate}%`) },
+    { label: 'Active Agents', values: brandStats.map(s => `${s.agentCount} of ${s.agentTotal}`) },
+  ];
+
+  return (
+    <div>
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Brand Performance Comparison</p>
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/40">
+                <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Metric</th>
+                {brandStats.map(s => (
+                  <th key={s.brand} className="text-left px-4 py-2.5 text-xs font-semibold">
+                    <span className={s.brand === '1Tech Academy' ? 'text-purple-700' : 'text-orange-700'}>{s.brand}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {comparisonRows.map(row => (
+                <tr key={row.label} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-2.5 text-xs font-medium text-muted-foreground">{row.label}</td>
+                  {row.values.map((v, i) => (
+                    <td key={i} className="px-4 py-2.5 text-xs font-semibold text-foreground">{v}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -96,7 +172,7 @@ function DashboardTab({ tickets, agents, loading }: { tickets: TicketRow[]; agen
     return Date.now() - created < 24 * 60 * 60 * 1000;
   }).length;
   const pending = tickets.filter(t => normalizeTicketStatus(t.status) === 'In Progress').length;
-  const resolved = 0;
+  const resolved = tickets.filter(t => isClosedTicketStatus(t.status)).length;
   const escalated = tickets.filter(t => normalizeTicketStatus(t.status) === 'Escalated').length;
   const closed = tickets.filter(t => normalizeTicketStatus(t.status) === 'Closed').length;
   const overdue = tickets.filter(t => t.sla_minutes_left !== undefined && t.sla_minutes_left < 0).length;
@@ -106,7 +182,8 @@ function DashboardTab({ tickets, agents, loading }: { tickets: TicketRow[]; agen
   // Compute avg response/resolution from ticket data (hours, 24h basis)
   const avgResponseMins = averageMins(tickets.map(t => ticketFirstResponseMins(t as any))) ?? 0;
   const avgResolutionMins = averageMins(tickets.map(t => ticketResolutionMins(t as any))) ?? 0;
-  const csat = 4.3;
+  const csatRatings = tickets.map(t => t.csat_score).filter((s): s is number => typeof s === 'number' && s > 0);
+  const csat = csatRatings.length > 0 ? parseFloat((csatRatings.reduce((a, b) => a + b, 0) / csatRatings.length).toFixed(1)) : 0;
   const fcr = 72;
 
   if (loading) {
@@ -159,6 +236,9 @@ function DashboardTab({ tickets, agents, loading }: { tickets: TicketRow[]; agen
           <MetricCard label="Resolution Rate" value={tickets.length > 0 ? `${Math.round(((resolved + closed) / tickets.length) * 100)}%` : '0%'} icon="ChartBarIcon" color="text-indigo-600" bg="bg-indigo-50" />
         </div>
       </div>
+
+      {/* Brand Performance Comparison */}
+      <BrandComparison tickets={tickets} agents={agents} />
 
       {/* Recent Tickets */}
       <div className="bg-card border border-border rounded-xl overflow-hidden">
@@ -404,8 +484,8 @@ function TeamTab({ agents, tickets, loading }: { agents: AgentProfile[]; tickets
 }
 
 // ─── TICKETS TAB ──────────────────────────────────────────────────────────────
-function TicketsTab({ tickets, agents, loading, onRefresh, currentUserId }: {
-  tickets: TicketRow[]; agents: AgentProfile[]; loading: boolean; onRefresh: () => void; currentUserId: string;
+function TicketsTab({ tickets, agents, loading, onRefresh, currentUserId, defaultBrand }: {
+  tickets: TicketRow[]; agents: AgentProfile[]; loading: boolean; onRefresh: () => void; currentUserId: string; defaultBrand: string;
 }) {
   const supabase = createClient();
   const [statusFilter, setStatusFilter] = useState('All');
@@ -414,7 +494,7 @@ function TicketsTab({ tickets, agents, loading, onRefresh, currentUserId }: {
   const [actionTicket, setActionTicket] = useState<TicketRow | null>(null);
   const [actionType, setActionType] = useState<'assign' | 'reassign' | 'escalate' | 'resolve' | 'close' | 'reopen' | 'create' | null>(null);
   const [assignTo, setAssignTo] = useState('');
-  const [newTicket, setNewTicket] = useState({ subject: '', contact_name: '', priority: 'Medium', channel: 'Email', ticket_type: 'Inquiry' });
+  const [newTicket, setNewTicket] = useState({ subject: '', contact_name: '', priority: 'Medium', channel: 'Email', ticket_type: 'Inquiry', brand: defaultBrand });
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
   const currentUser = crmStore.currentUser;
@@ -479,13 +559,14 @@ function TicketsTab({ tickets, agents, loading, onRefresh, currentUserId }: {
         channel: newTicket.channel,
         ticket_type: newTicket.ticket_type,
         status: 'Open',
+        brand: newTicket.brand,
         sla_minutes_left: 1440,
         created_by: currentUserId,
       });
       if (error) throw error;
       showToast(`Ticket ${ticketNum} created`);
       setActionType(null);
-      setNewTicket({ subject: '', contact_name: '', priority: 'Medium', channel: 'Email', ticket_type: 'Inquiry' });
+      setNewTicket({ subject: '', contact_name: '', priority: 'Medium', channel: 'Email', ticket_type: 'Inquiry', brand: defaultBrand });
       onRefresh();
     } catch {
       showToast('Failed to create ticket');
@@ -737,14 +818,24 @@ function ActivityTab({ tickets, agents }: { tickets: TicketRow[]; agents: AgentP
 // ─── PERFORMANCE TAB ──────────────────────────────────────────────────────────
 function PerformanceTab({ tickets, agents }: { tickets: TicketRow[]; agents: AgentProfile[] }) {
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [agentFilter, setAgentFilter] = useState('All');
 
-  const totalTickets = tickets.length;
-  const resolved = tickets.filter(t => t.status === 'Resolved' || t.status === 'Closed').length;
-  const escalated = tickets.filter(t => t.status === 'Escalated').length;
-  const slaBreached = tickets.filter(t => t.sla_minutes_left < 0).length;
+  // Period filter: only tickets created within the selected window count toward KPIs
+  const periodMs = period === 'daily' ? 24 * 60 * 60 * 1000 : period === 'weekly' ? 7 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+  const periodTickets = tickets.filter(t => Date.now() - new Date(t.created_at).getTime() < periodMs);
+  const visibleAgents = agentFilter === 'All' ? agents : agents.filter(a => a.id === agentFilter);
+  const kpiTickets = agentFilter === 'All' ? periodTickets : periodTickets.filter(t => t.assigned_to === agentFilter);
+
+  const tickets_ = kpiTickets;
+  const totalTickets = tickets_.length;
+  const resolved = tickets_.filter(t => isClosedTicketStatus(t.status)).length;
+  const escalated = tickets_.filter(t => t.status === 'Escalated').length;
+  const slaBreached = tickets_.filter(t => t.sla_minutes_left < 0).length;
   const resolutionRate = totalTickets > 0 ? Math.round((resolved / totalTickets) * 100) : 0;
   const slaCompliance = totalTickets > 0 ? Math.round(((totalTickets - slaBreached) / totalTickets) * 100) : 100;
-  const backlog = tickets.filter(t => normalizeTicketStatus(t.status) !== 'Closed').length;
+  const backlog = tickets_.filter(t => normalizeTicketStatus(t.status) !== 'Closed').length;
+  const csatRatings = tickets_.map(t => t.csat_score).filter((s): s is number => typeof s === 'number' && s > 0);
+  const csat = csatRatings.length > 0 ? parseFloat((csatRatings.reduce((a, b) => a + b, 0) / csatRatings.length).toFixed(1)) : 0;
 
   return (
     <div className="space-y-6">
@@ -786,8 +877,8 @@ function PerformanceTab({ tickets, agents }: { tickets: TicketRow[]; agents: Age
           </div>
           <div className="bg-card border border-border rounded-xl p-4">
             <p className="text-xs text-muted-foreground">CSAT Score</p>
-            <p className="text-2xl font-bold text-yellow-600 mt-1">4.3/5</p>
-            <div className="mt-2 bg-muted rounded-full h-1.5"><div className="h-1.5 rounded-full bg-yellow-500" style={{ width: '86%' }} /></div>
+            <p className="text-2xl font-bold text-yellow-600 mt-1">{csat > 0 ? `${csat}/5` : '—'}</p>
+            <div className="mt-2 bg-muted rounded-full h-1.5"><div className="h-1.5 rounded-full bg-yellow-500" style={{ width: `${Math.round((csat / 5) * 100)}%` }} /></div>
           </div>
           <div className="bg-card border border-border rounded-xl p-4">
             <p className="text-xs text-muted-foreground">FCR Rate</p>
@@ -809,7 +900,17 @@ function PerformanceTab({ tickets, agents }: { tickets: TicketRow[]; agents: Age
 
       {/* Individual Performance */}
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Individual Agent Performance</p>
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Individual Agent Performance</p>
+          <select
+            value={agentFilter}
+            onChange={e => setAgentFilter(e.target.value)}
+            className="px-3 py-1.5 border border-border rounded-lg text-xs bg-background text-foreground"
+          >
+            <option value="All">All agents</option>
+            {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+          </select>
+        </div>
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -827,8 +928,8 @@ function PerformanceTab({ tickets, agents }: { tickets: TicketRow[]; agents: Age
                 </tr>
               </thead>
               <tbody>
-                {agents.map(agent => {
-                  const agentTickets = tickets.filter(t => t.assigned_to === agent.id);
+                {visibleAgents.map(agent => {
+                  const agentTickets = periodTickets.filter(t => t.assigned_to === agent.id);
                   const agentResolved = agentTickets.filter(t => t.status === 'Resolved' || t.status === 'Closed').length;
                   const productivity = agentTickets.length > 0 ? Math.round((agentResolved / agentTickets.length) * 100) : 0;
                   const agentBacklog = agentTickets.filter(t => normalizeTicketStatus(t.status) !== 'Closed').length;
@@ -1039,6 +1140,7 @@ export default function HeadOfSupportDashboard() {
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState('');
+  const [brandFilter, setBrandFilter] = useState<'All' | '1Tech Academy' | 'Qwikkie'>('All');
   const supabase = createClient();
 
   const loadData = useCallback(async () => {
@@ -1048,11 +1150,11 @@ export default function HeadOfSupportDashboard() {
       const ticketData = await fetchTickets();
       setTickets(ticketData);
 
-      // Load support agents from user_profiles
+      // Load support agents from user_profiles (both brand teams)
       const { data: profileData } = await supabase
         .from('user_profiles')
         .select('*')
-        .in('role', ['Customer Support', 'Head of Support'])
+        .in('role', ['Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie'])
         .order('full_name');
 
       if (profileData) {
@@ -1071,6 +1173,7 @@ export default function HeadOfSupportDashboard() {
             email: p.email,
             is_active: p.is_active,
             role: p.role,
+            brand: p.brand || (p.role === 'Customer Support Qwikkie' ? 'Qwikkie' : '1Tech Academy'),
             department: p.department || 'Support',
             created_at: p.created_at,
             assignedTickets: agentTickets.length,
@@ -1104,6 +1207,10 @@ export default function HeadOfSupportDashboard() {
 
   const currentUser = crmStore.currentUser;
 
+  // Brand-scoped data: each tab sees only the selected brand's tickets and agents
+  const filteredTickets = brandFilter === 'All' ? tickets : tickets.filter(t => t.brand === brandFilter);
+  const filteredAgents = brandFilter === 'All' ? agents : agents.filter(a => a.brand === brandFilter);
+
   return (
     <AppLayout currentPath="/head-of-support-dashboard">
       <div className="space-y-5 fade-in">
@@ -1121,6 +1228,26 @@ export default function HeadOfSupportDashboard() {
             <button onClick={loadData} className="p-2 rounded-lg border border-border hover:bg-muted transition-colors" title="Refresh">
               <Icon name="ArrowPathIcon" size={16} className="text-muted-foreground" />
             </button>
+          </div>
+        </div>
+
+        {/* Brand Monitoring Toggle — filters every tab below */}
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Brand View:</span>
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+            {(['All', '1Tech Academy', 'Qwikkie'] as const).map(b => (
+              <button
+                key={b}
+                onClick={() => setBrandFilter(b)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  brandFilter === b
+                    ? b === '1Tech Academy' ? 'bg-purple-600 text-white' : b === 'Qwikkie' ? 'bg-orange-500 text-white' : 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {b === 'All' ? 'All Brands' : b}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -1142,14 +1269,14 @@ export default function HeadOfSupportDashboard() {
           ))}
         </div>
 
-        {/* Tab Content */}
+        {/* Tab Content — brand filter applied to everything below */}
         <div>
-          {activeTab === 'dashboard' && <DashboardTab tickets={tickets} agents={agents} loading={loading} />}
-          {activeTab === 'team' && <TeamTab agents={agents} tickets={tickets} loading={loading} />}
-          {activeTab === 'tickets' && <TicketsTab tickets={tickets} agents={agents} loading={loading} onRefresh={loadData} currentUserId={currentUserId} />}
-          {activeTab === 'activity' && <ActivityTab tickets={tickets} agents={agents} />}
-          {activeTab === 'performance' && <PerformanceTab tickets={tickets} agents={agents} />}
-          {activeTab === 'reports' && <ReportsTab tickets={tickets} agents={agents} />}
+          {activeTab === 'dashboard' && <DashboardTab tickets={filteredTickets} agents={filteredAgents} loading={loading} />}
+          {activeTab === 'team' && <TeamTab agents={filteredAgents} tickets={filteredTickets} loading={loading} />}
+          {activeTab === 'tickets' && <TicketsTab tickets={filteredTickets} agents={filteredAgents} loading={loading} onRefresh={loadData} currentUserId={currentUserId} defaultBrand={brandFilter === 'All' ? '1Tech Academy' : brandFilter} />}
+          {activeTab === 'activity' && <ActivityTab tickets={filteredTickets} agents={filteredAgents} />}
+          {activeTab === 'performance' && <PerformanceTab tickets={filteredTickets} agents={filteredAgents} />}
+          {activeTab === 'reports' && <ReportsTab tickets={filteredTickets} agents={filteredAgents} />}
         </div>
       </div>
     </AppLayout>

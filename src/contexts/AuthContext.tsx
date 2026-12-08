@@ -29,7 +29,7 @@ function mapRole(dbRole: string, fullName?: string): UserRole {
   // Handle display name variants
   if (dbRole === 'BDM Support') return 'BDM_Support';
   if (dbRole === 'Digital Marketing Support') return 'Digital Marketing';
-  const validRoles: UserRole[] = ['CRM Admin', 'Customer Support', 'BDM', 'BDM_Academy', 'BDM_Qwikkie', 'BDM_Support', 'Digital Marketing', 'Head of Digital Media', 'Management', 'System Admin', 'Head of Customer Support', 'Social Media Manager'];
+  const validRoles: UserRole[] = ['CRM Admin', 'Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'BDM', 'BDM_Academy', 'BDM_Qwikkie', 'BDM_Support', 'Digital Marketing', 'Head of Digital Media', 'Management', 'System Admin', 'Head of Customer Support', 'Social Media Manager'];
   if (validRoles.includes(dbRole as UserRole)) return dbRole as UserRole;
   return 'Customer Support';
 }
@@ -77,6 +77,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           email: data.email || '',
           bdmAccount,
           department: data.department || undefined,
+          brand: data.brand || undefined,
         });
       }
     } catch {

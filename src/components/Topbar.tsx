@@ -123,6 +123,15 @@ export default function Topbar({ onMenuClick, onCollapseClick, sidebarCollapsed 
 
   const unread = notifications.filter((n) => !n.read).length;
 
+  // Brand identity badge for brand-locked support agents
+  const brandBadge = (() => {
+    if (currentUser.role === 'Customer Support 1Tech Academy')
+      return { label: '1Tech Academy', text: 'text-purple-600' };
+    if (currentUser.role === 'Customer Support Qwikkie')
+      return { label: 'Qwikkie', text: 'text-orange-600' };
+    return null;
+  })();
+
   const searchResults = searchVal.trim().length >= 1
     ? searchIndex.filter((item) =>
         // Activity Log module is not available to CRM Admin
@@ -289,6 +298,9 @@ export default function Topbar({ onMenuClick, onCollapseClick, sidebarCollapsed 
             <div className="hidden sm:block text-left">
               <p className="text-xs font-semibold text-foreground leading-none">{currentUser.name}</p>
               <p className="text-xs text-muted-foreground">{currentUser.role}</p>
+              {brandBadge && (
+                <p className={`text-[10px] font-bold uppercase tracking-wide mt-0.5 ${brandBadge.text}`}>{brandBadge.label} Brand</p>
+              )}
             </div>
             <Icon name="ChevronDownIcon" size={12} className="text-muted-foreground hidden sm:block" />
           </button>

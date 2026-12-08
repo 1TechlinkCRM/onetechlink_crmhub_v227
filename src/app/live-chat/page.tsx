@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import AppLayout from '@/components/AppLayout';
 import Icon from '@/components/ui/AppIcon';
 import { subscribeToTickets, fetchChatSessions, insertChatSession, updateChatSession, subscribeToChatSessions, ChatSessionRow, createTicketFromChat } from '@/lib/supabase/crmService';
-import { crmStore } from '@/lib/crmStore';
+import { crmStore, userFixedBrand } from '@/lib/crmStore';
 import { createClient } from '@/lib/supabase/client';
 
 interface ChatSession {
@@ -127,6 +127,11 @@ export default function LiveChatPage() {
   const isHeadCS = currentUser.role === 'Head of Customer Support';
   const isAdmin = currentUser.role === 'CRM Admin';
   const canManageAll = isHeadCS || isAdmin;
+
+  // Brand-specific agents are locked to their own brand: the brand dropdown is
+  // replaced by a fixed badge and their view is set from the role on every render.
+  const fixedBrand = userFixedBrand(currentUser.role);
+  const effectiveBrandView = fixedBrand ?? brandView;
 
   useEffect(() => {
     const supabase = createClient();
@@ -297,7 +302,7 @@ export default function LiveChatPage() {
       addToast('Failed to start chat. Please try again.', 'info');
     }
     setNewChatModal(false);
-    setNewChatForm({ visitor: '', channel: 'Website', agent: AGENTS[0], brand: brandView });
+    setNewChatForm({ visitor: '', channel: 'Website', agent: AGENTS[0], brand: effectiveBrandView });
   }
 
   function toggleSetting(key: keyof ChatSettings) {
@@ -338,7 +343,7 @@ export default function LiveChatPage() {
     { key: 'unifiedSocialInbox', label: 'Unified Social Media Inbox', description: 'Receive and respond to messages from all social platforms in one place' },
   ];
 
-  const brandSessions = sessions.filter(s => s.brand === brandView);
+  const brandSessions = sessions.filter(s => s.brand === effectiveBrandView);
   const socialSessions = brandSessions.filter(s => socialChannels.includes(s.channel));
 
   return (
@@ -353,32 +358,45 @@ export default function LiveChatPage() {
       </div>
 
       <div className="space-y-6 fade-in">
-        {/* Brand View Dropdown */}
+        {/* Brand View Dropdown — fixed badge for brand-locked agents */}
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-muted-foreground">Brand View:</span>
-          <div className="relative flex items-center gap-1">
-            <select
-              value={brandView}
-              onChange={e => {
-                if (e.target.value === '__add__') {
-                  setAddBrandModal(true);
-                } else {
-                  setBrandView(e.target.value);
-                }
-              }}
-              className="pl-3 pr-8 py-1.5 rounded-lg border border-border bg-background text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary appearance-none cursor-pointer"
-            >
-              {brands.map(brand => (
-                <option key={brand} value={brand}>{brand}</option>
-              ))}
-              <option value="__add__">+ Add Brand</option>
-            </select>
-            <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2">
-              <svg className="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-          </div>
+          {fixedBrand ? (
+            <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${
+              fixedBrand === '1Tech Academy'
+                ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                : 'bg-orange-100 text-orange-700 border border-orange-200'
+            }`}>
+              <Icon name="BuildingOffice2Icon" size={13} />
+              {fixedBrand} Live Chat
+            </span>
+          ) : (
+            <>
+              <span className="text-sm font-semibold text-muted-foreground">Brand View:</span>
+              <div className="relative flex items-center gap-1">
+                <select
+                  value={brandView}
+                  onChange={e => {
+                    if (e.target.value === '__add__') {
+                      setAddBrandModal(true);
+                    } else {
+                      setBrandView(e.target.value);
+                    }
+                  }}
+                  className="pl-3 pr-8 py-1.5 rounded-lg border border-border bg-background text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary appearance-none cursor-pointer"
+                >
+                  {brands.map(brand => (
+                    <option key={brand} value={brand}>{brand}</option>
+                  ))}
+                  <option value="__add__">+ Add Brand</option>
+                </select>
+                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2">
+                  <svg className="w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -521,7 +539,7 @@ export default function LiveChatPage() {
                       );
                     })}
                     {brandSessions.length === 0 && (
-                      <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No chat sessions for {brandView}</td></tr>
+                      <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No chat sessions for {effectiveBrandView}</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -560,7 +578,7 @@ export default function LiveChatPage() {
 
               <div className="space-y-3">
                 {socialSessions.length === 0 && (
-                  <div className="p-8 text-center text-sm text-muted-foreground">No social media chats for {brandView} at the moment</div>
+                  <div className="p-8 text-center text-sm text-muted-foreground">No social media chats for {effectiveBrandView} at the moment</div>
                 )}
                 {socialSessions.map(s => {
                   const canAct = canActOnSession(s);
@@ -675,13 +693,17 @@ export default function LiveChatPage() {
             <form onSubmit={startNewChat} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Brand *</label>
-                <select
-                  value={newChatForm.brand}
-                  onChange={e => setNewChatForm(f => ({ ...f, brand: e.target.value }))}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  {brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}
-                </select>
+                {fixedBrand ? (
+                  <div className="w-full px-3 py-2 text-sm font-semibold rounded-lg bg-muted border border-border text-foreground">{fixedBrand}</div>
+                ) : (
+                  <select
+                    value={newChatForm.brand}
+                    onChange={e => setNewChatForm(f => ({ ...f, brand: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Visitor / Customer Name *</label>

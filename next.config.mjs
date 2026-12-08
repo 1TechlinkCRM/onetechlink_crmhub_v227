@@ -1,4 +1,16 @@
 import { imageHosts } from './image-hosts.config.mjs';
+import fs from 'fs';
+import path from 'path';
+
+// The image cache directory must exist before the dev server handles an image
+// request; if it is missing the statfs call in the image optimizer crashes with
+// an unhandled ENOENT and can take the whole preview down.
+const imageCacheDir = path.join(process.cwd(), process.env.DIST_DIR || '.next', 'cache', 'images');
+try {
+  fs.mkdirSync(imageCacheDir, { recursive: true });
+} catch {
+  // best effort — never block startup on cache creation
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

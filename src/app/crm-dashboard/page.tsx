@@ -70,6 +70,8 @@ export default function CRMDashboard() {
   const renderDashboard = () => {
     switch (role) {
       case 'Customer Support':
+      case 'Customer Support 1Tech Academy':
+      case 'Customer Support Qwikkie':
         return <CustomerSupportDashboard />;
       case 'Head of Customer Support':
         return <HeadOfCustomerSupportDashboard />;

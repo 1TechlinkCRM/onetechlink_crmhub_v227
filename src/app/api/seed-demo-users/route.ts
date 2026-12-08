@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
-const DEMO_USERS = [
+const DEMO_USERS: Array<{ email: string; password: string; full_name: string; role: string; brand?: string }> = [
   {
     email: 'admin@1techlink.ng',
     password: 'Admin@1234',
@@ -18,19 +18,21 @@ const DEMO_USERS = [
     email: 'head.marketing@1techlink.ng',
     password: 'HeadMkt@1234',
     full_name: 'Tolu Adesanya',
-    role: 'Head of Digital Marketing',
+    role: 'Head of Digital Media',
   },
   {
     email: 'support@1techlink.ng',
     password: 'Support@1234',
     full_name: 'Ngozi Eze',
-    role: 'Customer Support',
+    role: 'Customer Support 1Tech Academy',
+    brand: '1Tech Academy',
   },
   {
     email: 'support2@1techlink.ng',
     password: 'Support@1234',
     full_name: 'Emeka Obi',
-    role: 'Customer Support',
+    role: 'Customer Support Qwikkie',
+    brand: 'Qwikkie',
   },
   {
     email: 'bdm@1techlink.ng',
@@ -65,9 +67,9 @@ const DEMO_USERS = [
 ];
 
 function getDepartment(role: string): string | undefined {
-  if (role === 'Customer Support') return 'Support';
+  if (role.startsWith('Customer Support')) return 'Support';
   if (role === 'Head of Customer Support') return 'Support';
-  if (role === 'Head of Digital Marketing' || role === 'Digital Marketing') return 'Digital Marketing';
+  if (role === 'Head of Digital Media' || role === 'Digital Marketing') return 'Digital Marketing';
   if (role === 'Social Media Manager') return 'Digital Marketing';
   if (role === 'System Admin') return 'Administration';
   return undefined;
@@ -155,6 +157,7 @@ export async function POST() {
         department: getDepartment(demoUser.role),
         is_active: true,
       };
+      if (demoUser.brand) profilePayload.brand = demoUser.brand;
 
       // Upsert profile into user_profiles
       const { error: profileError } = await adminClient

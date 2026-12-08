@@ -1,7 +1,23 @@
 'use client';
 // Central in-memory store for CRM data — shared across modules for live dashboard updates
 
-export type UserRole = 'CRM Admin' | 'Customer Support' | 'BDM' | 'BDM_Academy' | 'BDM_Qwikkie' | 'BDM_Support' | 'Digital Marketing' | 'Head of Digital Media' | 'Management' | 'System Admin' | 'Head of Customer Support' | 'Social Media Manager';
+export type UserRole = 'CRM Admin' | 'Customer Support' | 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie' | 'BDM' | 'BDM_Academy' | 'BDM_Qwikkie' | 'BDM_Support' | 'Digital Marketing' | 'Head of Digital Media' | 'Management' | 'System Admin' | 'Head of Customer Support' | 'Social Media Manager';
+
+// Roles locked to exactly one brand team
+export type BrandSupportRole = 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie';
+
+export const BRAND_SUPPORT_ROLES: BrandSupportRole[] = ['Customer Support 1Tech Academy', 'Customer Support Qwikkie'];
+
+// Brand each role is locked to (brand-specific roles only; empty = unrestricted)
+export const ROLE_FIXED_BRAND: Partial<Record<UserRole, string>> = {
+  'Customer Support 1Tech Academy': '1Tech Academy',
+  'Customer Support Qwikkie': 'Qwikkie',
+};
+
+// The brand the current signed-in user is locked to, if any
+export function userFixedBrand(role: UserRole): string | undefined {
+  return ROLE_FIXED_BRAND[role];
+}
 
 // 1Tech Academy courses with durations
 export const ACADEMY_COURSES = [
@@ -64,6 +80,8 @@ export interface CurrentUser {
   email: string;
   bdmAccount?: 'Academy' | 'Qwikkie';
   department?: string;
+  // Brand this user's support work is locked to (brand-specific support roles only)
+  brand?: string;
 }
 
 // BDM user name mapping
@@ -95,6 +113,20 @@ export const ROLE_ALLOWED_ROUTES: Record<UserRole, string[]> = {
     '/vendor-management',
     '/sign-up-login-screen',
     '/contacts-module',
+  ],
+  'Customer Support 1Tech Academy': [
+    '/crm-dashboard',
+    '/live-chat',
+    '/customer-support-desk',
+    '/contacts-module',
+    '/sign-up-login-screen',
+  ],
+  'Customer Support Qwikkie': [
+    '/crm-dashboard',
+    '/live-chat',
+    '/customer-support-desk',
+    '/vendor-management',
+    '/sign-up-login-screen',
   ],
   'Head of Customer Support': [
     '/crm-dashboard',
@@ -212,6 +244,8 @@ export const ROLE_ALLOWED_ROUTES: Record<UserRole, string[]> = {
 export const ROLE_VENDOR_WRITE: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': false,
+  'Customer Support 1Tech Academy': false,
+  'Customer Support Qwikkie': true,
   'Head of Customer Support': false,
   'Social Media Manager': false,
   'BDM': true,
@@ -228,6 +262,8 @@ export const ROLE_VENDOR_WRITE: Record<UserRole, boolean> = {
 export const ROLE_CONTACT_WRITE: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': true,
+  'Customer Support 1Tech Academy': true,
+  'Customer Support Qwikkie': false,
   'Head of Customer Support': true,
   'Social Media Manager': false,
   'BDM': true,
@@ -244,6 +280,8 @@ export const ROLE_CONTACT_WRITE: Record<UserRole, boolean> = {
 export const ROLE_CONTACT_DELETE: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': true,
+  'Customer Support 1Tech Academy': true,
+  'Customer Support Qwikkie': false,
   'Head of Customer Support': false,
   'Social Media Manager': false,
   'BDM': true,
@@ -260,6 +298,8 @@ export const ROLE_CONTACT_DELETE: Record<UserRole, boolean> = {
 export const ROLE_CONTACT_CONVERT: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': false,
+  'Customer Support 1Tech Academy': false,
+  'Customer Support Qwikkie': false,
   'Head of Customer Support': false,
   'Social Media Manager': false,
   'BDM': true,

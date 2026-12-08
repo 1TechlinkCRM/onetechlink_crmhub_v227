@@ -104,7 +104,7 @@ const allNavGroups: NavGroup[] = [
   },
   {
     label: 'Head of Support',
-    onlyRoles: ['Head of Support' as UserRole],
+    onlyRoles: ['Head of Customer Support'],
     items: [
       { label: 'Support Dashboard', icon: 'HomeIcon', href: '/head-of-support-dashboard' },
     ],
@@ -241,8 +241,9 @@ function getRoleBadgeColor(role: UserRole): string {
     case 'Head of Digital Media': return 'bg-rose-100 text-rose-700';
     case 'Management': return 'bg-indigo-100 text-indigo-700';
     case 'System Admin': return 'bg-red-100 text-red-700';
-    case 'Head of Support': return 'bg-cyan-100 text-cyan-700';
     case 'Head of Customer Support': return 'bg-cyan-100 text-cyan-700';
+    case 'Customer Support 1Tech Academy': return 'bg-purple-100 text-purple-700';
+    case 'Customer Support Qwikkie': return 'bg-orange-100 text-orange-700';
     case 'Social Media Manager': return 'bg-pink-100 text-pink-700';
     default: return 'bg-amber-100 text-amber-700';
   }
@@ -286,7 +287,12 @@ function SidebarContent({ collapsed, currentPath }: { collapsed: boolean; curren
   const workspaceTitle = (role === 'BDM_Academy' || (role === 'BDM' && currentUser.bdmAccount === 'Academy'))
     ? '1Tech Academy'
     : (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie'))
-    ? 'Qwikkie' :'1TECHLINK Ltd.';
+    ? 'Qwikkie'
+    : role === 'Customer Support 1Tech Academy'
+    ? '1Tech Academy Support'
+    : role === 'Customer Support Qwikkie'
+    ? 'Qwikkie Support'
+    :'1TECHLINK Ltd.';
 
   return (
     <div className="flex flex-col h-full">
