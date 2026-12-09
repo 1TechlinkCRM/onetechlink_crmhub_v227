@@ -64,7 +64,7 @@ export default function AnalyticsPage() {
   const userDepartment = (() => {
     if (currentUser.role === 'Customer Support' || isHeadOfCustomerSupport) return 'Customer Care';
     if (currentUser.role === 'Digital Marketing' || currentUser.role === 'Head of Digital Media') return 'Digital Marketing';
-    if (currentUser.role === 'BDM' || currentUser.role === 'BDM_Academy' || currentUser.role === 'BDM_Qwikkie') return 'Business Development';
+    if (currentUser.role === 'BDM 1Tech Academy' || currentUser.role === 'BDM Qwikkie') return 'Business Development';
     return rawDepartment;
   })();
   const isDeptFiltered = !isCRMAdmin && !!userDepartment;

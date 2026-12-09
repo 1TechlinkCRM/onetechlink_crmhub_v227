@@ -1,17 +1,19 @@
 'use client';
 // Central in-memory store for CRM data — shared across modules for live dashboard updates
 
-export type UserRole = 'CRM Admin' | 'Customer Support' | 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie' | 'BDM' | 'BDM_Academy' | 'BDM_Qwikkie' | 'BDM_Support' | 'Digital Marketing' | 'Head of Digital Media' | 'Management' | 'System Admin' | 'Head of Customer Support' | 'Social Media Manager';
+export type UserRole = 'CRM Admin' | 'Customer Support' | 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie' | 'BDM 1Tech Academy' | 'BDM Qwikkie' | 'Digital Marketing' | 'Head of Digital Media' | 'Management' | 'System Admin' | 'Head of Customer Support' | 'Social Media Manager';
 
 // Roles locked to exactly one brand team
-export type BrandSupportRole = 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie';
+export type BrandSupportRole = 'Customer Support 1Tech Academy' | 'Customer Support Qwikkie' | 'BDM 1Tech Academy' | 'BDM Qwikkie';
 
-export const BRAND_SUPPORT_ROLES: BrandSupportRole[] = ['Customer Support 1Tech Academy', 'Customer Support Qwikkie'];
+export const BRAND_SUPPORT_ROLES: BrandSupportRole[] = ['Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'BDM 1Tech Academy', 'BDM Qwikkie'];
 
 // Brand each role is locked to (brand-specific roles only; empty = unrestricted)
 export const ROLE_FIXED_BRAND: Partial<Record<UserRole, string>> = {
   'Customer Support 1Tech Academy': '1Tech Academy',
   'Customer Support Qwikkie': 'Qwikkie',
+  'BDM 1Tech Academy': '1Tech Academy',
+  'BDM Qwikkie': 'Qwikkie',
 };
 
 // The brand the current signed-in user is locked to, if any
@@ -78,23 +80,17 @@ export interface CurrentUser {
   role: UserRole;
   initials: string;
   email: string;
-  bdmAccount?: 'Academy' | 'Qwikkie';
   department?: string;
   // Brand this user's support work is locked to (brand-specific support roles only)
   brand?: string;
 }
 
-// BDM user name mapping
-export const BDM_USER_NAMES: Record<string, string> = {
-  'Academy': 'BDM — Academy',
-  'Qwikkie': 'BDM — Qwikkie',
-};
-
 // ─── ROLE-BASED ACCESS CONTROL ────────────────────────────────────────────────
-// Admin: full access
+// CRM Admin: full access
 // Customer Support: Live Chat, Support Desk, Social Media, Vendor Management (view-only)
-// Business Development Manager (BDM): Dashboard, Survey, Vendor Management, Contacts, Agent Performance, Activity Log
-// BDM Support: Dashboard, Contacts, Vendor Management only (no Activity Log, no Surveys)
+// Customer Support 1Tech Academy / Qwikkie: brand-locked support team modules
+// BDM 1Tech Academy: Dashboard + Contacts only, locked to 1Tech Academy
+// BDM Qwikkie: Dashboard + Vendor Management only, locked to Qwikkie
 // Digital Marketing (Social Media Handler): All marketing section modules — Dashboard, Campaign, Campaign Performance, Social Media, Automation, Audience, Forms, Landing Pages, Website, Content, Survey, PageSense, Activity Log
 export const ROLE_ALLOWED_ROUTES: Record<UserRole, string[]> = {
   'CRM Admin': [
@@ -153,33 +149,13 @@ export const ROLE_ALLOWED_ROUTES: Record<UserRole, string[]> = {
     '/reports',
     '/sign-up-login-screen',
   ],
-  'BDM': [
+  'BDM 1Tech Academy': [
     '/crm-dashboard',
     '/contacts-module',
-    '/vendor-management',
-    '/agent-performance',
-    '/activity-log',
     '/sign-up-login-screen',
   ],
-  'BDM_Academy': [
+  'BDM Qwikkie': [
     '/crm-dashboard',
-    '/contacts-module',
-    '/vendor-management',
-    '/agent-performance',
-    '/activity-log',
-    '/sign-up-login-screen',
-  ],
-  'BDM_Qwikkie': [
-    '/crm-dashboard',
-    '/contacts-module',
-    '/vendor-management',
-    '/agent-performance',
-    '/activity-log',
-    '/sign-up-login-screen',
-  ],
-  'BDM_Support': [
-    '/crm-dashboard',
-    '/contacts-module',
     '/vendor-management',
     '/sign-up-login-screen',
   ],
@@ -240,7 +216,7 @@ export const ROLE_ALLOWED_ROUTES: Record<UserRole, string[]> = {
   ],
 };
 
-// Vendor Management write permission (BDM can add, Customer Support is view-only)
+// Vendor Management write permission (BDM Qwikkie can add, Customer Support is view-only)
 export const ROLE_VENDOR_WRITE: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': false,
@@ -248,10 +224,8 @@ export const ROLE_VENDOR_WRITE: Record<UserRole, boolean> = {
   'Customer Support Qwikkie': true,
   'Head of Customer Support': true,
   'Social Media Manager': false,
-  'BDM': true,
-  'BDM_Academy': true,
-  'BDM_Qwikkie': true,
-  'BDM_Support': false,
+  'BDM 1Tech Academy': false,
+  'BDM Qwikkie': true,
   'Digital Marketing': false,
   'Management': false,
   'Head of Digital Media': false,
@@ -266,17 +240,15 @@ export const ROLE_CONTACT_WRITE: Record<UserRole, boolean> = {
   'Customer Support Qwikkie': false,
   'Head of Customer Support': true,
   'Social Media Manager': false,
-  'BDM': true,
-  'BDM_Academy': true,
-  'BDM_Qwikkie': true,
-  'BDM_Support': true,
+  'BDM 1Tech Academy': true,
+  'BDM Qwikkie': false,
   'Digital Marketing': false,
   'Management': false,
   'Head of Digital Media': false,
   'System Admin': true,
 };
 
-// Contact delete permission: BDM Support cannot delete contacts
+// Contact delete permission
 export const ROLE_CONTACT_DELETE: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': true,
@@ -284,17 +256,15 @@ export const ROLE_CONTACT_DELETE: Record<UserRole, boolean> = {
   'Customer Support Qwikkie': false,
   'Head of Customer Support': false,
   'Social Media Manager': false,
-  'BDM': true,
-  'BDM_Academy': true,
-  'BDM_Qwikkie': true,
-  'BDM_Support': false,
+  'BDM 1Tech Academy': true,
+  'BDM Qwikkie': false,
   'Digital Marketing': false,
   'Management': false,
   'Head of Digital Media': false,
   'System Admin': true,
 };
 
-// Contact-to-vendor conversion: only BDM roles (not BDM Support)
+// Contact-to-vendor conversion: privileged admin roles only
 export const ROLE_CONTACT_CONVERT: Record<UserRole, boolean> = {
   'CRM Admin': true,
   'Customer Support': false,
@@ -302,10 +272,8 @@ export const ROLE_CONTACT_CONVERT: Record<UserRole, boolean> = {
   'Customer Support Qwikkie': false,
   'Head of Customer Support': false,
   'Social Media Manager': false,
-  'BDM': true,
-  'BDM_Academy': true,
-  'BDM_Qwikkie': true,
-  'BDM_Support': false,
+  'BDM 1Tech Academy': false,
+  'BDM Qwikkie': false,
   'Digital Marketing': false,
   'Management': false,
   'Head of Digital Media': false,

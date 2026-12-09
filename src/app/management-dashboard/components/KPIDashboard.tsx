@@ -22,7 +22,7 @@ type DeptKey = 'support' | 'digital' | 'bdm' | 'management' | 'system';
 const DEPT_DEFS: { key: DeptKey; name: string; color: string; roles: string[] }[] = [
   { key: 'digital', name: 'Marketing', color: '#8b5cf6', roles: ['Digital Marketing', 'Head of Digital Media', 'Social Media Manager'] },
   { key: 'support', name: 'Customer Support', color: '#0ea5e9', roles: ['Customer Support', 'Head of Customer Support', 'Head of Support'] },
-  { key: 'bdm', name: 'BDM', color: '#10b981', roles: ['BDM', 'BDM_Support', 'BDM_Academy', 'BDM_Qwikkie'] },
+  { key: 'bdm', name: 'BDM', color: '#10b981', roles: ['BDM 1Tech Academy', 'BDM Qwikkie'] },
   { key: 'management', name: 'Management', color: '#f59e0b', roles: ['Management', 'Project Manager', 'Executive'] },
   { key: 'system', name: 'System Administration', color: '#ef4444', roles: ['System Admin'] },
 ];

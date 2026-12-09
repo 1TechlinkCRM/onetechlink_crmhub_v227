@@ -223,12 +223,7 @@ export default function Sidebar({ collapsed, mobileOpen, onMobileClose, currentP
   );
 }
 
-function getRoleDisplayLabel(role: UserRole, bdmAccount?: string): string {
-  if (role === 'BDM_Academy') return 'BDM — Academy';
-  if (role === 'BDM_Qwikkie') return 'BDM — Qwikkie';
-  if (role === 'BDM_Support') return 'BDM Support';
-  if (role === 'BDM' && bdmAccount === 'Academy') return 'BDM — Academy';
-  if (role === 'BDM' && bdmAccount === 'Qwikkie') return 'BDM — Qwikkie';
+function getRoleDisplayLabel(role: UserRole): string {
   return role;
 }
 
@@ -236,8 +231,7 @@ function getRoleBadgeColor(role: UserRole): string {
   switch (role) {
     case 'CRM Admin': return 'bg-purple-100 text-purple-700';
     case 'Customer Support': return 'bg-blue-100 text-blue-700';
-    case 'BDM': case'BDM_Academy': case'BDM_Qwikkie': return 'bg-green-100 text-green-700';
-    case 'BDM_Support': return 'bg-teal-100 text-teal-700';
+    case 'BDM 1Tech Academy': case 'BDM Qwikkie': return 'bg-green-100 text-green-700';
     case 'Head of Digital Media': return 'bg-rose-100 text-rose-700';
     case 'Management': return 'bg-indigo-100 text-indigo-700';
     case 'System Admin': return 'bg-red-100 text-red-700';
@@ -264,9 +258,7 @@ function SidebarContent({ collapsed, currentPath }: { collapsed: boolean; curren
   }, []);
 
   const role = currentUser.role;
-  // BDM_Academy and BDM_Qwikkie use BDM routes; BDM_Support uses its own direct routes
-  const routeRole: UserRole = (role === 'BDM_Academy' || role === 'BDM_Qwikkie') ? 'BDM' : role;
-  const allowedRoutes = ROLE_ALLOWED_ROUTES[routeRole] || ROLE_ALLOWED_ROUTES['CRM Admin'];
+  const allowedRoutes = ROLE_ALLOWED_ROUTES[role] || ROLE_ALLOWED_ROUTES['CRM Admin'];
 
   const filteredGroups = allNavGroups
     .filter((group) => {
@@ -280,13 +272,13 @@ function SidebarContent({ collapsed, currentPath }: { collapsed: boolean; curren
     }))
     .filter((group) => group.items.length > 0);
 
-  const roleDisplayLabel = getRoleDisplayLabel(role, currentUser.bdmAccount);
+  const roleDisplayLabel = getRoleDisplayLabel(role);
   const roleBadgeColor = getRoleBadgeColor(role);
 
-  // BDM dashboard title based on account
-  const workspaceTitle = (role === 'BDM_Academy' || (role === 'BDM' && currentUser.bdmAccount === 'Academy'))
+  // BDM dashboard title based on role
+  const workspaceTitle = role === 'BDM 1Tech Academy'
     ? '1Tech Academy'
-    : (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie'))
+    : role === 'BDM Qwikkie'
     ? 'Qwikkie'
     : role === 'Customer Support 1Tech Academy'
     ? '1Tech Academy Support'

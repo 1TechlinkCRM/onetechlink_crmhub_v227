@@ -124,18 +124,15 @@ export default function ContactsModulePage() {
   }, []);
 
   const role = currentUser.role;
-  const canAddStudent = role === 'CRM Admin' || role === 'BDM' || role === 'BDM_Academy' || role === 'BDM_Qwikkie' || role === 'BDM_Support' || role === 'Customer Support' || role === 'Customer Support 1Tech Academy';
+  const canAddStudent = role === 'CRM Admin' || role === 'BDM 1Tech Academy' || role === 'Customer Support' || role === 'Customer Support 1Tech Academy';
   const canView = canAddStudent || role === 'Digital Marketing' || role === 'Management' || role === 'Head of Customer Support';
   const canDelete = (ROLE_CONTACT_DELETE[role] ?? false) && role !== 'Head of Customer Support';
   const canConvert = ROLE_CONTACT_CONVERT[role] ?? false;
 
   // Determine brand filter based on role
   const getBrandFilter = () => {
-    if (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie')) return 'Qwikkie';
-    if (role === 'BDM_Academy' || (role === 'BDM' && currentUser.bdmAccount === 'Academy')) return '1Tech Academy';
-    if (role === 'BDM_Support') return '1Tech Academy'; // BDM Support sees Academy contacts
     const fixedBrand = userFixedBrand(role);
-    if (fixedBrand) return fixedBrand; // brand-locked support agents see only their brand's contacts
+    if (fixedBrand) return fixedBrand; // brand-locked BDM and support roles see only their brand's contacts
     if (role === 'Customer Support' || role === 'Head of Customer Support') return '1Tech Academy'; // Support has no Qwikkie contacts
     return undefined; // Admin/others see all
   };
@@ -146,7 +143,7 @@ export default function ContactsModulePage() {
     const rows = await fetchContacts(brandFilter ? { brand: brandFilter } : undefined);
     setContacts(rows.map(mapRowToContact));
     setLoading(false);
-  }, [role, currentUser.bdmAccount]);
+  }, [role]);
 
   useEffect(() => {
     loadContacts();
@@ -206,7 +203,6 @@ export default function ContactsModulePage() {
 
   // Determine brand for new contact
   function getContactBrand(): string {
-    if (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie')) return 'Qwikkie';
     const fixedBrand = userFixedBrand(role);
     if (fixedBrand) return fixedBrand;
     return '1Tech Academy';
@@ -538,12 +534,6 @@ export default function ContactsModulePage() {
                             </thead>
                             <tbody className="divide-y divide-border">
                               {items.map(c => {
-                                // BDM Support cannot contact/convert contacts they added — only authorized BDM can
-                                const addedByBDMSupport = c.addedByRole === 'BDM_Support';
-                                const isBDMSupport = role === 'BDM_Support';
-                                // BDM Support cannot convert at all; BDM/BDM_Qwikkie/BDM_Academy can convert any contact
-                                const canConvertThis = canConvert && !isBDMSupport;
-                                // BDM Support cannot edit contacts added by others (only their own)
                                 const canEditThis = canAddStudent;
                                 return (
                                 <tr key={c.id} className="hover:bg-muted/20 transition-colors">
@@ -576,11 +566,10 @@ export default function ContactsModulePage() {
                                   <td className="px-4 py-3">
                                     {c.addedByRole ? (
                                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                        c.addedByRole === 'BDM_Support' ? 'bg-amber-100 text-amber-700' :
+                                        c.addedByRole === 'BDM 1Tech Academy' ? 'bg-amber-100 text-amber-700' :
                                         c.addedByRole === 'CRM Admin'? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'
                                       }`}>
-                                        {c.addedByRole === 'BDM_Support' ? 'BDM Support' :
-                                         c.addedByRole === 'CRM Admin'? 'Admin' : c.addedByRole.replace('_', ' ')}
+                                        {c.addedByRole === 'CRM Admin'? 'Admin' : c.addedByRole.replace('_', ' ')}
                                       </span>
                                     ) : (
                                       <span className="text-xs text-muted-foreground">—</span>
@@ -589,7 +578,7 @@ export default function ContactsModulePage() {
                                   <td className="px-4 py-3 text-muted-foreground text-xs">{c.createdAt}</td>
                                   <td className="px-4 py-3">
                                     <div className="flex items-center gap-1">
-                                      {canConvertThis && nextType && (
+                                      {canConvert && nextType && (
                                         <button
                                           onClick={() => initiateConversion(c)}
                                           className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
@@ -598,16 +587,6 @@ export default function ContactsModulePage() {
                                           <Icon name="ArrowRightCircleIcon" size={13} />
                                           → {nextType}
                                         </button>
-                                      )}
-                                      {/* BDM Support: show disabled convert button with tooltip */}
-                                      {isBDMSupport && nextType && (
-                                        <span
-                                          className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-400 cursor-not-allowed"
-                                          title="Only authorized BDM can convert contacts"
-                                        >
-                                          <Icon name="LockClosedIcon" size={13} />
-                                          Convert
-                                        </span>
                                       )}
                                       {canEditThis && (
                                         <button

@@ -22,8 +22,8 @@ const demoCredentials = [
   { role: 'Head of Digital Media' as const, email: 'head.marketing@1techlink.ng', password: 'HeadMkt@1234', name: 'Tolu Adesanya', initials: 'TA' },
   { role: 'Digital Marketing' as const, email: 'marketing@1techlink.ng', password: 'Marketing@1234', name: 'Chidinma Eze', initials: 'CE' },
   { role: 'Social Media Manager' as const, email: 'socialmedia.manager@1techlink.ng', password: 'SocialMgr@1234', name: 'Bola Adewale', initials: 'BA' },
-  { role: 'BDM' as const, email: 'bdm@1techlink.ng', password: 'BDM@1234', name: 'Rotimi Adeyemi', initials: 'RA' },
-  { role: 'BDM_Support' as const, email: 'bdm.support@1techlink.ng', password: 'BDMSupport@1234', name: 'BDM Support', initials: 'BS' },
+  { role: 'BDM 1Tech Academy' as const, email: 'bdm@1techlink.ng', password: 'BDM@1234', name: 'Rotimi Adeyemi', initials: 'RA' },
+  { role: 'BDM Qwikkie' as const, email: 'bamoral@gmail.com', password: 'BDM@1234', name: 'Bamoral', initials: 'BA' },
 ];
 
 // LoginForm no longer accepts onSwitchToSignup — account creation is admin-only

@@ -3,6 +3,32 @@ import { createClient } from '@supabase/supabase-js';
 
 const MANAGER_ROLES = ['System Admin', 'CRM Admin'];
 
+// Role is the sole driver of brand association — derived server-side, never from the client
+const ROLE_BRAND: Record<string, string> = {
+  'Customer Support 1Tech Academy': '1Tech Academy',
+  'BDM 1Tech Academy': '1Tech Academy',
+  'Customer Support Qwikkie': 'Qwikkie',
+  'BDM Qwikkie': 'Qwikkie',
+};
+
+// Department is derived from the role for reporting/scoping purposes
+const ROLE_DEPARTMENT: Record<string, string> = {
+  'Customer Support': 'Customer Care Representative',
+  'Customer Support 1Tech Academy': 'Customer Care Representative',
+  'Customer Support Qwikkie': 'Customer Care Representative',
+  'Head of Customer Support': 'Customer Care Representative',
+  'BDM 1Tech Academy': 'BDM',
+  'BDM Qwikkie': 'BDM',
+  'Digital Marketing': 'Digital Marketing',
+  'Head of Digital Media': 'Digital Marketing',
+  'Social Media Manager': 'Digital Marketing',
+  'Management': 'Management',
+  'System Admin': 'Administration',
+};
+
+// Retired role values — can no longer be assigned
+const RETIRED_ROLES = ['BDM', 'BDM_Support'];
+
 function getAdminClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,11 +52,19 @@ async function resolveCaller(supabaseAdmin: ReturnType<typeof getAdminClient>, a
 
 export async function POST(req: NextRequest) {
   try {
-    const { username, email, tempPassword, role, brand, department, accessToken } = await req.json();
+    const { username, email, tempPassword, role, accessToken } = await req.json();
 
-    if (!email || !tempPassword || !role || !brand) {
+    if (!email || !tempPassword || !role) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
+
+    if (RETIRED_ROLES.includes(role)) {
+      return NextResponse.json({ error: `The role "${role}" has been retired and can no longer be assigned` }, { status: 400 });
+    }
+
+    // Brand and department are derived from the role — client-sent values are ignored
+    const brand = ROLE_BRAND[role] || null;
+    const department = ROLE_DEPARTMENT[role] || null;
 
     const supabaseAdmin = getAdminClient();
 
@@ -68,7 +102,7 @@ export async function POST(req: NextRequest) {
         full_name: username,
         role,
         brand,
-        department: department || null,
+        department,
         is_temp_password: true,
         is_active: true,
         generated_password: tempPassword,
@@ -95,13 +129,13 @@ export async function POST(req: NextRequest) {
         message: `Account created with role: ${role}`,
         role,
         brand,
-        department: department || null,
+        department,
       },
     });
 
     return NextResponse.json({
       success: true,
-      user: { id: userId, email, full_name: username, role, brand, department: department || null },
+      user: { id: userId, email, full_name: username, role, brand, department },
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Internal server error' }, { status: 500 });

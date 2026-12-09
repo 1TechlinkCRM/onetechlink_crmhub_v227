@@ -59,8 +59,8 @@ export default function VendorManagementPage() {
   // Legacy Customer Support agents keep a view-only vendors list; Head of Customer
   // Support now has full vendor module access (write enabled via ROLE_VENDOR_WRITE)
   const isViewOnlySupport = currentUser.role === 'Customer Support';
-  // BDM Support can add/edit contacts but not vendors
-  const canAddContact = canWrite || currentUser.role === 'BDM_Support';
+  // BDM Qwikkie can add/edit contacts but not vendors (write map already allows)
+  const canAddContact = canWrite;
 
   // Contact-to-vendor conversion
   const [convertTarget, setConvertTarget] = useState<VendorRow | null>(null);
@@ -310,7 +310,7 @@ export default function VendorManagementPage() {
           >
             <Icon name="UserGroupIcon" size={16} />
             Contacts
-            {viewMode === 'Contacts' && currentUser.role !== 'BDM_Support' && (
+            {viewMode === 'Contacts' && canConvert && (
               <span className="ml-1 px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
                 Convert here
               </span>
@@ -469,7 +469,7 @@ export default function VendorManagementPage() {
                           <td className="px-4 py-3 text-muted-foreground">{v.added_date || '—'}</td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1">
-                              {/* Convert to Vendor button — only for authorized BDM roles, NOT BDM Support */}
+                              {/* Convert to Vendor button — only for authorized roles */}
                               {viewMode === 'Contacts' && canConvert && (
                                 <button
                                   onClick={() => openConvertToVendor(v)}
@@ -479,16 +479,6 @@ export default function VendorManagementPage() {
                                   <Icon name="ArrowRightCircleIcon" size={13} />
                                   → Vendor
                                 </button>
-                              )}
-                              {/* BDM Support: show disabled convert button */}
-                              {viewMode === 'Contacts' && !canConvert && currentUser.role === 'BDM_Support' && (
-                                <span
-                                  className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-400 cursor-not-allowed"
-                                  title="Only authorized BDM can convert contacts to vendors"
-                                >
-                                  <Icon name="LockClosedIcon" size={13} />
-                                  Convert
-                                </span>
                               )}
                               {canWrite && (
                                 <>

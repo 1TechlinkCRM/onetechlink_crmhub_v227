@@ -43,16 +43,20 @@ const syncColors: Record<string, string> = {
 };
 
 // Role-based permissions for Integrations module
+const NO_INTEGRATION_ACCESS = { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false };
 const INTEGRATION_PERMISSIONS: Record<UserRole, { canView: boolean; canConfigure: boolean; canAdd: boolean; canDelete: boolean; canToggle: boolean }> = {
   'CRM Admin':              { canView: true,  canConfigure: true,  canAdd: true,  canDelete: true,  canToggle: true },
   'Head of Digital Media': { canView: true, canConfigure: true, canAdd: false, canDelete: false, canToggle: true },
   'Digital Marketing':      { canView: true,  canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
-  'BDM':                    { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
-  'BDM_Academy':            { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
-  'BDM_Qwikkie':            { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
-  'BDM_Support':            { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
-  'Customer Support':       { canView: false, canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
+  'BDM 1Tech Academy':      NO_INTEGRATION_ACCESS,
+  'BDM Qwikkie':            NO_INTEGRATION_ACCESS,
+  'Customer Support':       NO_INTEGRATION_ACCESS,
+  'Customer Support 1Tech Academy': NO_INTEGRATION_ACCESS,
+  'Customer Support Qwikkie': NO_INTEGRATION_ACCESS,
+  'Head of Customer Support': NO_INTEGRATION_ACCESS,
+  'Social Media Manager':   NO_INTEGRATION_ACCESS,
   'Management':             { canView: true,  canConfigure: false, canAdd: false, canDelete: false, canToggle: false },
+  'System Admin':           NO_INTEGRATION_ACCESS,
 };
 
 const DEFAULT_INTEGRATIONS: Integration[] = [

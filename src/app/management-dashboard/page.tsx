@@ -15,7 +15,7 @@ import { ActivityTab, ActivityLogItem } from './components/AnalyticsActivityTabs
 const DEPARTMENTS: { key: string; name: string; roles: string[]; color: string; bgColor: string }[] = [
   { key: 'digital_marketing', name: 'Marketing', roles: ['Head of Digital Media', 'Digital Marketing', 'Social Media Manager'], color: '#8b5cf6', bgColor: 'bg-violet-50' },
   { key: 'support', name: 'Customer Support', roles: ['Customer Support', 'Head of Customer Support', 'Head of Support'], color: '#0ea5e9', bgColor: 'bg-sky-50' },
-  { key: 'bdm', name: 'BDM', roles: ['BDM', 'BDM_Support', 'BDM_Academy', 'BDM_Qwikkie'], color: '#10b981', bgColor: 'bg-emerald-50' },
+  { key: 'bdm', name: 'BDM', roles: ['BDM 1Tech Academy', 'BDM Qwikkie'], color: '#10b981', bgColor: 'bg-emerald-50' },
   { key: 'management', name: 'Management', roles: ['Management', 'Project Manager', 'Executive'], color: '#f59e0b', bgColor: 'bg-amber-50' },
   { key: 'system', name: 'System Administration', roles: ['System Admin'], color: '#ef4444', bgColor: 'bg-red-50' },
 ];

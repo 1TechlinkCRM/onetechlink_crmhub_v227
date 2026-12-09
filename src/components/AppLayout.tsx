@@ -48,13 +48,7 @@ export default function AppLayout({ children, currentPath = '/' }: AppLayoutProp
           .toUpperCase()
           .slice(0, 2);
         let resolvedRole = (profile.role || crmStore.currentUser.role || 'Customer Support') as UserRole;
-        if (resolvedRole === ('BDM Support' as UserRole)) resolvedRole = 'BDM_Support';
         if (resolvedRole === ('Digital Marketing Support' as UserRole)) resolvedRole = 'Digital Marketing';
-        if (resolvedRole === 'BDM') {
-          const lower = (profile.full_name || '').toLowerCase();
-          if (lower.includes('academy')) resolvedRole = 'BDM_Academy';
-          else if (lower.includes('qwikkie')) resolvedRole = 'BDM_Qwikkie';
-        }
         crmStore.setCurrentUser({
           ...crmStore.currentUser,
           name,
@@ -107,12 +101,7 @@ export default function AppLayout({ children, currentPath = '/' }: AppLayoutProp
               .toUpperCase()
               .slice(0, 2);
             let role = p.role as UserRole;
-            if (role === ('BDM Support' as UserRole)) role = 'BDM_Support';
-            if (role === 'BDM') {
-              const lower = name.toLowerCase();
-              if (lower.includes('academy')) role = 'BDM_Academy';
-              else if (lower.includes('qwikkie')) role = 'BDM_Qwikkie';
-            }
+            if (role === ('Digital Marketing Support' as UserRole)) role = 'Digital Marketing';
             crmStore.setCurrentUser({
               ...crmStore.currentUser,
               name,
@@ -137,8 +126,7 @@ export default function AppLayout({ children, currentPath = '/' }: AppLayoutProp
     // store user (CRM Admin) can never grant access on a direct link / refresh.
     if (!profileReady) return;
     const user = crmStore.currentUser;
-    const routeRole: UserRole =
-      user.role === 'BDM_Academy' || user.role === 'BDM_Qwikkie' ? 'BDM' : user.role;
+    const routeRole: UserRole = user.role;
     // Unknown role => least privilege (Customer Support), never Admin
     const allowed = ROLE_ALLOWED_ROUTES[routeRole] || ROLE_ALLOWED_ROUTES['Customer Support'];
     // pathname is the source of truth; currentPath is only a fallback
@@ -154,9 +142,7 @@ export default function AppLayout({ children, currentPath = '/' }: AppLayoutProp
   }, [currentPath, pathname, router, profileReady, crmStore.currentUser.role]);
 
   const guardPath = pathname || currentPath || '/';
-  const guardRole: UserRole =
-    crmStore.currentUser.role === 'BDM_Academy' || crmStore.currentUser.role === 'BDM_Qwikkie' ?'BDM'
-      : crmStore.currentUser.role;
+  const guardRole: UserRole = crmStore.currentUser.role;
   const guardAllowed = ROLE_ALLOWED_ROUTES[guardRole] || ROLE_ALLOWED_ROUTES['Customer Support'];
   const accessConfirmed =
     profileReady &&

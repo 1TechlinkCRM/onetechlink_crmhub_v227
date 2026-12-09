@@ -27,10 +27,8 @@ interface Metrics {
 const ROLE_COLORS: Record<string, string> = {
   'CRM Admin': 'bg-purple-100 text-purple-700',
   'Customer Support': 'bg-blue-100 text-blue-700',
-  'BDM': 'bg-green-100 text-green-700',
-  'BDM_Academy': 'bg-green-100 text-green-700',
-  'BDM_Qwikkie': 'bg-emerald-100 text-emerald-700',
-  'BDM_Support': 'bg-teal-100 text-teal-700',
+  'BDM 1Tech Academy': 'bg-green-100 text-green-700',
+  'BDM Qwikkie': 'bg-emerald-100 text-emerald-700',
   'Digital Marketing': 'bg-amber-100 text-amber-700',
   'Head of Digital Media': 'bg-rose-100 text-rose-700',
   'Management': 'bg-indigo-100 text-indigo-700',

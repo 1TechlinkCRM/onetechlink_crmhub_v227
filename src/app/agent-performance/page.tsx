@@ -743,7 +743,7 @@ export default function AgentPerformancePage() {
   const [brandView, setBrandView] = useState<'1Tech Academy' | 'Qwikkie'>('1Tech Academy');
 
   const currentUser = crmStore.currentUser;
-  const isBDM = currentUser.role === 'BDM' || currentUser.role === 'BDM_Academy' || currentUser.role === 'BDM_Qwikkie';
+  const isBDM = currentUser.role === 'BDM 1Tech Academy' || currentUser.role === 'BDM Qwikkie';
   const isCRMAdmin = currentUser.role === 'CRM Admin';
   const isHeadCS = currentUser.role === 'Head of Customer Support';
 
@@ -755,7 +755,7 @@ export default function AgentPerformancePage() {
   // Derive effective department from role
   const userDepartment = (() => {
     if (currentUser.role === 'Customer Support' || currentUser.role === 'Head of Customer Support') return 'Support';
-    if (currentUser.role === 'BDM' || currentUser.role === 'BDM_Academy' || currentUser.role === 'BDM_Qwikkie') return 'BDM';
+    if (currentUser.role === 'BDM 1Tech Academy' || currentUser.role === 'BDM Qwikkie') return 'BDM';
     if (currentUser.role === 'Digital Marketing') return 'Digital Marketing';
     if (currentUser.role === 'Head of Digital Media') return 'Digital Marketing';
     return rawDepartment;

@@ -10,7 +10,6 @@ import DashboardHeader from './components/DashboardHeader';
 import CustomerSupportDashboard from './components/CustomerSupportDashboard';
 import HeadOfCustomerSupportDashboard from './components/HeadOfCustomerSupportDashboard';
 import BDMDashboard from './components/BDMDashboard';
-import BDMSupportDashboard from './components/BDMSupportDashboard';
 import MarketingDashboard from './components/MarketingDashboard';
 import { crmStore, UserRole } from '@/lib/crmStore';
 import { useRouter } from 'next/navigation';
@@ -77,10 +76,8 @@ export default function CRMDashboard() {
         return <HeadOfCustomerSupportDashboard />;
       case 'Social Media Manager':
         return <MarketingDashboard />;
-      case 'BDM': case'BDM_Academy': case'BDM_Qwikkie':
+      case 'BDM 1Tech Academy': case 'BDM Qwikkie':
         return <BDMDashboard />;
-      case 'BDM_Support':
-        return <BDMSupportDashboard />;
       case 'Digital Marketing': case'Head of Digital Media':
         return <MarketingDashboard />;
       case 'Management':

@@ -25,7 +25,7 @@ BEGIN
 END $$;
 
 COMMENT ON TABLE public.user_profiles IS
-  'CRM user profiles. Demo accounts: admin@1techlink.ng (CRM Admin), bdm@1techlink.ng (BDM), bdm.support@1techlink.ng (BDM_Support), project.manager@1techlink.ng (Project Manager), support@1techlink.ng (Customer Support), marketing@1techlink.ng (Digital Marketing), head.marketing@1techlink.ng (Head of Digital Marketing), head.support@1techlink.ng (Head of Support)';`;
+  'CRM user profiles. Demo accounts: admin@1techlink.ng (CRM Admin), bdm@1techlink.ng (BDM 1Tech Academy), bamoral@gmail.com (BDM Qwikkie), project.manager@1techlink.ng (Project Manager), support@1techlink.ng (Customer Support), marketing@1techlink.ng (Digital Marketing), head.marketing@1techlink.ng (Head of Digital Marketing), head.support@1techlink.ng (Head of Support)';`;
 
   // Try Supabase's pg proxy endpoint
   const endpoints = [

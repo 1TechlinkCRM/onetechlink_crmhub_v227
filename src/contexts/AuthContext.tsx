@@ -18,30 +18,13 @@ export const useAuth = () => {
   return context;
 };
 
-// Map DB role string to UserRole type, handling BDM sub-accounts
-function mapRole(dbRole: string, fullName?: string): UserRole {
-  if (dbRole === 'BDM') {
-    // Determine BDM sub-account from full name
-    if (fullName?.toLowerCase().includes('academy')) return 'BDM_Academy';
-    if (fullName?.toLowerCase().includes('qwikkie')) return 'BDM_Qwikkie';
-    return 'BDM';
-  }
+// Map DB role string to UserRole type
+function mapRole(dbRole: string): UserRole {
   // Handle display name variants
-  if (dbRole === 'BDM Support') return 'BDM_Support';
   if (dbRole === 'Digital Marketing Support') return 'Digital Marketing';
-  const validRoles: UserRole[] = ['CRM Admin', 'Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'BDM', 'BDM_Academy', 'BDM_Qwikkie', 'BDM_Support', 'Digital Marketing', 'Head of Digital Media', 'Management', 'System Admin', 'Head of Customer Support', 'Social Media Manager'];
+  const validRoles: UserRole[] = ['CRM Admin', 'Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'BDM 1Tech Academy', 'BDM Qwikkie', 'Digital Marketing', 'Head of Digital Media', 'Management', 'System Admin', 'Head of Customer Support', 'Social Media Manager'];
   if (validRoles.includes(dbRole as UserRole)) return dbRole as UserRole;
   return 'Customer Support';
-}
-
-function getBDMAccount(role: UserRole, fullName?: string): 'Academy' | 'Qwikkie' | undefined {
-  if (role === 'BDM_Academy') return 'Academy';
-  if (role === 'BDM_Qwikkie') return 'Qwikkie';
-  if (role === 'BDM') {
-    if (fullName?.toLowerCase().includes('academy')) return 'Academy';
-    if (fullName?.toLowerCase().includes('qwikkie')) return 'Qwikkie';
-  }
-  return undefined;
 }
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -61,8 +44,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (data) {
         setUserProfile(data);
         // Sync crmStore with logged-in user
-        const mappedRole = mapRole(data.role || 'Customer Support', data.full_name);
-        const bdmAccount = getBDMAccount(mappedRole, data.full_name);
+        const mappedRole = mapRole(data.role || 'Customer Support');
         const initials = (data.full_name || data.email || 'U')
           .split(' ')
           .map((n: string) => n[0])
@@ -75,7 +57,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           role: mappedRole,
           initials,
           email: data.email || '',
-          bdmAccount,
           department: data.department || undefined,
           brand: data.brand || undefined,
         });

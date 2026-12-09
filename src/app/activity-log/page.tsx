@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import AppLayout from '@/components/AppLayout';
 import Icon from '@/components/ui/AppIcon';
-import { crmStore, CRMActivity } from '@/lib/crmStore';
+import { crmStore, CRMActivity, userFixedBrand } from '@/lib/crmStore';
 import { exportToCSV } from '@/lib/supabase/crmService';
 import { useAuth } from '@/contexts/AuthContext';
 import SupportAgentActivityLog from './components/SupportAgentActivityLog';
@@ -46,8 +46,8 @@ const activityTypeDeptMap: Record<string, string[]> = {
 };
 
 // Map role to department for BDM sub-roles
-function getEffectiveDepartment(role: string, userDepartment: string | null, bdmAccount?: string): string | null {
-  if (role === 'BDM_Academy' || role === 'BDM_Qwikkie' || role === 'BDM') return 'BDM';
+function getEffectiveDepartment(role: string, userDepartment: string | null): string | null {
+  if (role === 'BDM 1Tech Academy' || role === 'BDM Qwikkie') return 'BDM';
   if (role === 'Customer Support' || role === 'Head of Customer Support') return 'Customer Care Representative';
   return userDepartment;
 }
@@ -56,7 +56,7 @@ function getEffectiveDepartment(role: string, userDepartment: string | null, bdm
  * Cross-department activity filter:
  * - Head of Digital Marketing sees: Digital Marketing + Social Media Manager activities
  * - Head of Customer Support sees: Customer Support + Social Media Manager (ticket) activities
- * - BDM sees: BDM Support activities
+ * - BDM roles see: vendor and contact activities for their brand
  * - Each role sees their own department's activities
  */
 function filterActivitiesForRole(
@@ -74,12 +74,7 @@ function filterActivitiesForRole(
     if (role === 'CRM Admin') return true;
 
     // BDM roles: see vendor and contact activities
-    if (role === 'BDM' || role === 'BDM_Academy' || role === 'BDM_Qwikkie') {
-      return a.type === 'vendor' || a.type === 'contact';
-    }
-
-    // BDM Support: see vendor and contact activities (subset of BDM)
-    if (role === 'BDM_Support') {
+    if (role === 'BDM 1Tech Academy' || role === 'BDM Qwikkie') {
       return a.type === 'vendor' || a.type === 'contact';
     }
 
@@ -138,7 +133,7 @@ export default function ActivityLogPage() {
   const currentUser = crmStore.currentUser;
   const isCRMAdmin = currentUser.role === 'CRM Admin';
   const rawDepartment = userProfile?.department || null;
-  const effectiveDepartment = getEffectiveDepartment(currentUser.role, rawDepartment, currentUser.bdmAccount);
+  const effectiveDepartment = getEffectiveDepartment(currentUser.role, rawDepartment);
   const isDeptFiltered = !isCRMAdmin;
   const isHeadOfSupport = userProfile?.role === 'Head of Customer Support' || currentUser.role === 'Head of Customer Support';
 
@@ -157,8 +152,9 @@ export default function ActivityLogPage() {
 
   useEffect(() => {
     // Initialize brand view on client only to avoid hydration mismatch
-    if (currentUser.role === 'BDM_Qwikkie' || currentUser.bdmAccount === 'Qwikkie') {
-      setBrandView('Qwikkie');
+    const fixedBrand = userFixedBrand(currentUser.role);
+    if (fixedBrand === 'Qwikkie' || fixedBrand === '1Tech Academy') {
+      setBrandView(fixedBrand);
     }
     // Load initial activities from store (localStorage) on client mount
     setActivities([...crmStore.activities]);
@@ -207,14 +203,14 @@ export default function ActivityLogPage() {
     if (isCRMAdmin) return 'All Departments';
     if (currentUser.role === 'Head of Customer Support') return 'Customer Support + Social Media';
     if (currentUser.role === 'Head of Digital Media') return 'Digital Marketing + Social Media';
-    if (currentUser.role === 'BDM' || currentUser.role === 'BDM_Academy' || currentUser.role === 'BDM_Qwikkie') return 'BDM';
+    if (currentUser.role === 'BDM 1Tech Academy' || currentUser.role === 'BDM Qwikkie') return 'BDM';
     return effectiveDepartment || 'All';
   };
 
   const deptLabel = getDeptLabel();
 
-  // Show brand toggle only for CRM Admin and BDM (who can switch between brands)
-  const showBrandToggle = isCRMAdmin || currentUser.role === 'BDM' || currentUser.role === 'BDM_Academy' || currentUser.role === 'BDM_Qwikkie';
+  // Show brand toggle only for CRM Admin — BDM and support roles are brand-locked
+  const showBrandToggle = isCRMAdmin;
 
   // Show cross-dept info banner for HoD roles
   const showCrossDeptBanner = currentUser.role === 'Head of Customer Support' || currentUser.role === 'Head of Digital Media';

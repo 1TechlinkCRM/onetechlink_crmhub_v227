@@ -50,10 +50,10 @@ export default function BDMDashboard() {
   }, []);
 
   // Determine which BDM account this is
-  const isQwikkie = currentUser.role === 'BDM_Qwikkie' || currentUser.bdmAccount === 'Qwikkie';
-  const isAcademy = currentUser.role === 'BDM_Academy' || currentUser.bdmAccount === 'Academy' || (!isQwikkie);
+  const isQwikkie = currentUser.role === 'BDM Qwikkie';
+  const isAcademy = currentUser.role === 'BDM 1Tech Academy';
 
-  const accountLabel = isQwikkie ? 'BDM — Qwikkie' : 'BDM — Academy';
+  const accountLabel = isQwikkie ? 'BDM Qwikkie' : 'BDM 1Tech Academy';
   const accountBrand = isQwikkie ? 'Qwikkie' : '1Tech Academy';
   const contactHistory = isQwikkie ? qwikkieContactHistory : academyContactHistory;
   const bdmActivities = isQwikkie ? qwikkieActivities : academyActivities;
