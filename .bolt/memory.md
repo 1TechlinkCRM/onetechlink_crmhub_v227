@@ -9,6 +9,7 @@
 - Auth: sign-in → dashboard; demo accounts seeded via "Setup Accounts" (requires DB master key in settings): support@1techlink.ng (Academy), support2@1techlink.ng (Qwikkie). One designated System Admin: sysadmin@1techlink.ng.
 - Legacy accounts resolved: bolade@gmail.com → 1Tech Academy, asdfghjkk@gmail.com → Qwikkie (swap still possible on request).
 - Module split: Academy agents get Contacts (full view/add/edit, brand-locked); Qwikkie agents get Vendor Management; HoCS has full vendor write access.
+- BDM roles: **BDM 1Tech Academy** (Dashboard + Contacts, brand-locked to Academy) and **BDM Qwikkie** (Dashboard + Vendor Management, brand-locked to Qwikkie). Generic "BDM" and "BDM_Support" roles retired; migrated users: bdm@1techlink.ng & salamibusayo@gmail.com → BDM Academy, bamoral@gmail.com → BDM Qwikkie. Removed BDM_Support accounts: bdm.support@1techlink.ng, adegboyega@gmail.com (had zero linked records; backups + audit entries made).
 
 ## Brand personality & voice
 
@@ -17,26 +18,28 @@
 ## Visual design & UX direction
 
 - Existing CRM design/navigation style is the baseline; no new visual language.
+- Create New User form (Account Management page): now exactly four fields — Full Name, Work Email, Temporary Password, Role. Department dropdown and Brand Access toggle removed from create and edit modals; role field note explains role drives module access/dashboard/department/brand. Backend derives brand+department server-side from role, ignores client-sent values.
 - New Ticket form: mandatory Brand dropdown first; contact and assignee dropdowns load brand-filtered on selection; changing brand clears previously picked contact/agent and reloads dropdowns; mismatched picks rejected with clear message.
 - HoCS dashboard: brand toggle at top filters every card, SLA figure, CSAT/FCR, ticket-health panel, live queue, and per-brand active-agent counts; "All Brands" consolidates without double counting.
-- Management dashboard: System Admin team section displays exactly one member (CRM Admin role no longer counted there).
+- Management dashboard: System Admin team section displays exactly one member (CRM Admin role not counted there).
 - Avoid: brand toggles for brand-locked agents, hardcoded brand/agent lists in forms, hiding menus instead of enforcing access, deleting working components, duplicating support modules.
 
 ## Decisions, constraints & rationale
 
-- Access control enforced at DB (Supabase RLS) + service layer, never UI-only. Brand-aware rules on tickets, contacts, vendors, chat sessions; notes/history/attachments inherit parent ticket brand.
-- Ticket creation: frontend validation + independent backend re-validation of brand, contact brand, agent brand, agent active status before save; manipulated requests rejected server-side. Agents cannot be assigned cross-brand tickets.
-- RBAC: users cannot self-grant permissions or change brand; roles set only via User Management by manager-level accounts; brand role selection auto-locks brand in create/edit forms; creating System Admins restricted.
-- Multi-brand applied end-to-end: DB migration (all accounts brand-tagged), role definitions, dashboard routing, brand locks on Support Desk + Live Chat.
-- Data preservation rule: never delete users/contacts/tickets/vendors or reset tables; removed a legacy cleanup routine that silently deleted Qwikkie contacts on page load; backup before migrations; audit trail records role/permission/brand changes, ticket create/reassign, vendor modifications, System Admin changes.
-- Old "Customer Support" role value retained for backward compat; stale "Head of Support" role case removed from sidebar.
-- HoCS dashboard fixed to use real resolved counts and CSAT averages (were hardcoded 0 and 4.3).
+- Access control enforced at DB (Supabase RLS + `user_allowed_brands()` helper) + service layer, never UI-only. Role is the sole driver of access; brand association derived from role. Direct-URL/request-parameter module access is blocked server-side.
+- Ticket creation: frontend validation + independent backend re-validation of brand, contact brand, agent brand, agent active status before save. Agents cannot be assigned cross-brand tickets.
+- RBAC: users cannot self-grant permissions or change brand; roles set only via User Management by manager-level accounts; creating System Admins restricted; account-creation API rejects retired role names. Audit trail records role/permission/brand changes, ticket create/reassign, vendor modifications, System Admin changes, account deletions.
+- Data preservation rule: never delete users/contacts/tickets/vendors or reset tables; backup before migrations; removed-role accounts soft-removed with backups and audit entries; historical activity logs preserved (19 remaining accounts intact).
+- Old "Customer Support" role value retained for backward compat; stale "Head of Support" role case removed from sidebar. Seeded account admin@qwiks.com.ng has non-standard "Marketing" role (resolves safely; candidate for reassignment).
+- HoCS dashboard uses real resolved counts and CSAT averages (were hardcoded 0 and 4.3).
 - Preview crash fix: auto-create missing `.next/cache/images` at startup; code-quality warnings ignored by config.
 - Small data volumes: ~3 tickets, 14 contacts, 2 vendors.
-- Verification constraint: full prod build dies from sandbox OOM (confirmed again in latest session, three runs incl. reduced memory — fails at packaging stage, not code); type-check of touched files is the working verification method (clean); pre-existing type warnings in untouched files (integrations, live-chat, admin-ticket-queue, AgentWorkloadPanel).
+- Verification constraint: full prod build dies from sandbox OOM (confirmed 10+ attempts: SIGKILL / EAGAIN readdir across default, 3 GB, 1.5 GB, 1 GB heaps; fails at packaging, never a code error). Full TypeScript check is the working verification method — passes cleanly on all touched files; pre-existing warnings in untouched files (integrations, live-chat, admin-ticket-queue, AgentWorkloadPanel).
+- Demo login list updated: retired BDM Support credentials removed; both new BDM logins added.
 
 ## Open questions & assumptions
 
 - Legacy account brand assignments (bolade→Academy, asdfghjkk→Qwikkie) may need swapping if user intended otherwise.
-- Prod build unverified due to sandbox memory limits; must run a build in a proper environment before deploying; live UI click-through of latest changes not yet done (only code-level/type verification) — recommend preview pass.
+- Prod build unverified due to sandbox memory limits; must run a build in a proper environment before deploying; live UI click-through of latest role changes not yet done (only code-level/type verification + direct DB query checks) — recommend preview pass.
 - Auth mechanism and DB details only partially documented.
+- Whether admin@qwiks.com.ng's "Marketing" role should be reassigned via User Management.
