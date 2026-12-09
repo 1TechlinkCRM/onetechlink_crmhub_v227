@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import AppLayout from '@/components/AppLayout';
 import Icon from '@/components/ui/AppIcon';
 
-import { crmStore, ROLE_CONTACT_DELETE, ROLE_CONTACT_CONVERT, ACADEMY_COURSES } from '@/lib/crmStore';
+import { crmStore, ROLE_CONTACT_DELETE, ROLE_CONTACT_CONVERT, ACADEMY_COURSES, userFixedBrand } from '@/lib/crmStore';
 import {
   fetchContacts, upsertContact, deleteContact, subscribeToContacts, ContactRow,
 } from '@/lib/supabase/crmService';
@@ -124,7 +124,7 @@ export default function ContactsModulePage() {
   }, []);
 
   const role = currentUser.role;
-  const canAddStudent = role === 'CRM Admin' || role === 'BDM' || role === 'BDM_Academy' || role === 'BDM_Qwikkie' || role === 'BDM_Support' || role === 'Customer Support';
+  const canAddStudent = role === 'CRM Admin' || role === 'BDM' || role === 'BDM_Academy' || role === 'BDM_Qwikkie' || role === 'BDM_Support' || role === 'Customer Support' || role === 'Customer Support 1Tech Academy';
   const canView = canAddStudent || role === 'Digital Marketing' || role === 'Management' || role === 'Head of Customer Support';
   const canDelete = (ROLE_CONTACT_DELETE[role] ?? false) && role !== 'Head of Customer Support';
   const canConvert = ROLE_CONTACT_CONVERT[role] ?? false;
@@ -134,6 +134,8 @@ export default function ContactsModulePage() {
     if (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie')) return 'Qwikkie';
     if (role === 'BDM_Academy' || (role === 'BDM' && currentUser.bdmAccount === 'Academy')) return '1Tech Academy';
     if (role === 'BDM_Support') return '1Tech Academy'; // BDM Support sees Academy contacts
+    const fixedBrand = userFixedBrand(role);
+    if (fixedBrand) return fixedBrand; // brand-locked support agents see only their brand's contacts
     if (role === 'Customer Support' || role === 'Head of Customer Support') return '1Tech Academy'; // Support has no Qwikkie contacts
     return undefined; // Admin/others see all
   };
@@ -141,14 +143,6 @@ export default function ContactsModulePage() {
   const loadContacts = useCallback(async () => {
     setLoading(true);
     const brandFilter = getBrandFilter();
-    // Customer Support accounts: remove any Qwikkie contacts that were created
-    if (role === 'Customer Support' || role === 'Head of Customer Support') {
-      try {
-        await createClient().from('contacts').delete().eq('brand', 'Qwikkie');
-      } catch {
-        // ignore cleanup errors
-      }
-    }
     const rows = await fetchContacts(brandFilter ? { brand: brandFilter } : undefined);
     setContacts(rows.map(mapRowToContact));
     setLoading(false);
@@ -213,6 +207,8 @@ export default function ContactsModulePage() {
   // Determine brand for new contact
   function getContactBrand(): string {
     if (role === 'BDM_Qwikkie' || (role === 'BDM' && currentUser.bdmAccount === 'Qwikkie')) return 'Qwikkie';
+    const fixedBrand = userFixedBrand(role);
+    if (fixedBrand) return fixedBrand;
     return '1Tech Academy';
   }
 

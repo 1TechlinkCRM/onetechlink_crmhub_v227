@@ -246,7 +246,7 @@ export const ROLE_VENDOR_WRITE: Record<UserRole, boolean> = {
   'Customer Support': false,
   'Customer Support 1Tech Academy': false,
   'Customer Support Qwikkie': true,
-  'Head of Customer Support': false,
+  'Head of Customer Support': true,
   'Social Media Manager': false,
   'BDM': true,
   'BDM_Academy': true,

@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, AreaChart, Area,
 } from 'recharts';
 import Icon from '@/components/ui/AppIcon';
-import { crmStore } from '@/lib/crmStore';
+import { crmStore, userFixedBrand, BRAND_SUPPORT_ROLES } from '@/lib/crmStore';
 import { fetchTickets, subscribeToTickets, TicketRow, countTicketsByStatus, normalizeTicketStatus, computeLast24hResponse, formatHoursFromMinutes, isTicketSlaBreached } from '@/lib/supabase/crmService';
 import { createClient } from '@/lib/supabase/client';
 
@@ -46,7 +46,10 @@ export default function CustomerSupportDashboard() {
   const [savingNote, setSavingNote] = useState(false);
   const [noteError, setNoteError] = useState('');
   const [activeStatusFilter, setActiveStatusFilter] = useState<string>('All');
-  const [contextApp, setContextApp] = useState<'All' | '1Tech Academy' | 'Qwikkie'>('All');
+  // Brand-locked support agents are auto-scoped server-side; no toggle is shown.
+  const fixedBrand = userFixedBrand(currentUser.role);
+  const isBrandLocked = BRAND_SUPPORT_ROLES.includes(currentUser.role as any);
+  const [contextApp, setContextApp] = useState<'All' | '1Tech Academy' | 'Qwikkie'>((fixedBrand as '1Tech Academy' | 'Qwikkie' | undefined) ?? 'All');
   const [toastMsg, setToastMsg] = useState('');
   const [myUserId, setMyUserId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(0);
@@ -71,11 +74,12 @@ export default function CustomerSupportDashboard() {
   // summary cards and ticket list always tally with the selected brand
   const loadTickets = useCallback(async (silent = false) => {
     if (!silent) setLoadingTickets(true);
-    const brandFilter = contextApp === 'All' ? undefined : contextApp;
-    const data = await fetchTickets(brandFilter ? { brand: brandFilter } : undefined);
+    // Locked brand always wins — even if toggle state somehow drifted
+    const effective = fixedBrand ?? (contextApp === 'All' ? undefined : contextApp);
+    const data = await fetchTickets(effective ? { brand: effective } : undefined);
     setTickets(data);
     if (!silent) setLoadingTickets(false);
-  }, [contextApp]);
+  }, [contextApp, fixedBrand]);
 
   useEffect(() => {
     loadTickets();
@@ -265,18 +269,26 @@ export default function CustomerSupportDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Brand toggle — drives the summary cards and ticket list */}
-          <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
-            {(['All', '1Tech Academy', 'Qwikkie'] as const).map(app => (
-              <button
-                key={app}
-                onClick={() => { setContextApp(app); setActiveStatusFilter('All'); }}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${contextApp === app ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {app}
-              </button>
-            ))}
-          </div>
+          {/* Brand toggle — Head of Support / legacy roles only; brand-locked agents see a fixed badge */}
+          {!isBrandLocked && (
+            <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+              {(['All', '1Tech Academy', 'Qwikkie'] as const).map(app => (
+                <button
+                  key={app}
+                  onClick={() => { setContextApp(app); setActiveStatusFilter('All'); }}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${contextApp === app ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  {app}
+                </button>
+              ))}
+            </div>
+          )}
+          {isBrandLocked && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 border border-purple-200">
+              <Icon name="BuildingOfficeIcon" size={14} className="text-purple-600" />
+              <span className="text-xs font-semibold text-purple-700">{fixedBrand}</span>
+            </div>
+          )}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200">
             <Icon name="ShieldCheckIcon" size={14} className="text-blue-600" />
             <span className="text-xs font-medium text-blue-700">Support Agent</span>

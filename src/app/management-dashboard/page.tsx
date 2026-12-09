@@ -17,7 +17,7 @@ const DEPARTMENTS: { key: string; name: string; roles: string[]; color: string; 
   { key: 'support', name: 'Customer Support', roles: ['Customer Support', 'Head of Customer Support', 'Head of Support'], color: '#0ea5e9', bgColor: 'bg-sky-50' },
   { key: 'bdm', name: 'BDM', roles: ['BDM', 'BDM_Support', 'BDM_Academy', 'BDM_Qwikkie'], color: '#10b981', bgColor: 'bg-emerald-50' },
   { key: 'management', name: 'Management', roles: ['Management', 'Project Manager', 'Executive'], color: '#f59e0b', bgColor: 'bg-amber-50' },
-  { key: 'system', name: 'System Administration', roles: ['CRM Admin', 'System Admin'], color: '#ef4444', bgColor: 'bg-red-50' },
+  { key: 'system', name: 'System Administration', roles: ['System Admin'], color: '#ef4444', bgColor: 'bg-red-50' },
 ];
 
 type TabKey = 'overview' | 'departments' | 'kpi' | 'activity';
@@ -238,7 +238,7 @@ export default function ManagementDashboard() {
   });
 
   const accountItems: ActivityLogItem[] = showDept('system')
-    ? userProfiles.filter(u => u.created_at && inRange(u)).map(u => ({
+    ? userProfiles.filter(u => u.created_at && inRange(u) && u.role === 'System Admin').map(u => ({
         id: `u-${u.id}`, actor: u.full_name || 'System Admin', role: 'System Admin', department: 'System Administration',
         action: `Account created: ${u.full_name || u.email}`, type: 'Account', status: u.is_active === false ? 'Inactive' : 'Active', created_at: u.created_at,
       }))

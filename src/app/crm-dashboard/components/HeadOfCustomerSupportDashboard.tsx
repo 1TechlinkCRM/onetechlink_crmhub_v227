@@ -80,6 +80,7 @@ export default function HeadOfCustomerSupportDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [queuePage, setQueuePage] = useState(1);
   const [metricPeriod, setMetricPeriod] = useState<MetricPeriod>('7d');
+  const [brandView, setBrandView] = useState<'All' | '1Tech Academy' | 'Qwikkie'>('All');
   const fetchSeqRef = useRef(0);
   const refetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -92,12 +93,12 @@ export default function HeadOfCustomerSupportDashboard() {
 
   const loadTickets = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
-    const data = await fetchTickets();
+    const data = await fetchTickets(brandView === 'All' ? undefined : { brand: brandView });
     // Ignore stale responses so older data never overwrites newer data
     if (seq !== fetchSeqRef.current) return;
     setTickets(data);
     setLoading(false);
-  }, []);
+  }, [brandView]);
 
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
@@ -113,23 +114,25 @@ export default function HeadOfCustomerSupportDashboard() {
     };
   }, [loadTickets]);
 
-  // Fetch active support agents count
+  // Fetch active support agents count — scoped to the selected brand
   useEffect(() => {
     async function fetchAgents() {
       try {
         const supabase = createClient();
-        const { data, error } = await supabase
+        let query = supabase
           .from('user_profiles')
           .select('id')
-          .in('role', ['Customer Support', 'Head of Customer Support'])
+          .in('role', ['Customer Support', 'Head of Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie'])
           .eq('is_active', true);
+        if (brandView !== 'All') query = query.eq('brand', brandView);
+        const { data, error } = await query;
         if (!error && data) setActiveAgents(data.length);
       } catch {
         setActiveAgents(0);
       }
     }
     fetchAgents();
-  }, []);
+  }, [brandView]);
 
   // ─── Computed Metrics ────────────────────────────────────────────────────────
   const now = new Date();
@@ -223,16 +226,30 @@ export default function HeadOfCustomerSupportDashboard() {
           <h1 className="text-xl font-bold text-gray-900">Head of Customer Support</h1>
           <p className="text-sm text-gray-500 mt-0.5">{dateStr}</p>
         </div>
-        <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
-          <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-sm font-semibold text-gray-700">{currentUser.name}</span>
-          <span className="text-xs text-gray-400 ml-1">— Head of Support</span>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Brand toggle — filters every metric, chart and table on this dashboard */}
+          <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+            {(['All', '1Tech Academy', 'Qwikkie'] as const).map(b => (
+              <button
+                key={b}
+                onClick={() => { setBrandView(b); setQueuePage(1); setStatusFilter('All'); }}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${brandView === b ? 'bg-slate-800 text-white shadow' : 'text-gray-600 hover:text-gray-900'}`}
+              >
+                {b === 'All' ? 'All Brands' : b}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm">
+            <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
+            <span className="text-sm font-semibold text-gray-700">{currentUser.name}</span>
+            <span className="text-xs text-gray-400 ml-1">— Head of Support</span>
+          </div>
         </div>
       </div>
 
       {/* ── Primary Ticket Metrics ── */}
       <div>
-        <SectionHeader title="Ticket Overview" subtitle="Live ticket counts across all statuses" />
+        <SectionHeader title="Ticket Overview" subtitle={brandView === 'All' ? 'Live ticket counts across all statuses (consolidated, no double counting)' : `Live ticket counts — ${brandView} only`} />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           <MetricCard label="Open" value={loading ? '—' : openTickets} icon="TicketIcon" iconBg="bg-blue-50" iconColor="text-blue-600" sub="Awaiting action" />
           <MetricCard label="New (24h)" value={loading ? '—' : newTickets} icon="SparklesIcon" iconBg="bg-indigo-50" iconColor="text-indigo-600" sub="Created today" />
@@ -394,7 +411,7 @@ export default function HeadOfCustomerSupportDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-gray-800">Live Ticket Queue</h3>
-              <p className="text-xs text-gray-400 mt-0.5">Real-time view of all support tickets</p>
+              <p className="text-xs text-gray-400 mt-0.5">{brandView === 'All' ? 'Real-time view of all support tickets' : `Real-time view — ${brandView} tickets`}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {filterTabs.map(tab => (

@@ -56,12 +56,11 @@ export default function VendorManagementPage() {
   const [currentUser, setCurrentUser] = useState(crmStore.currentUser);
   const canWrite = ROLE_VENDOR_WRITE[currentUser.role] ?? false;
   const canConvert = ROLE_CONTACT_CONVERT[currentUser.role] ?? false;
-  // Head of Customer Support can only view vendors (no Contacts option)
-  const isHeadSupport = currentUser.role === 'Head of Customer Support';
-  // Customer Support agents (and Head) have no Contacts toggle — vendors list is view-only
-  const isCustomerSupportRole = isHeadSupport || currentUser.role === 'Customer Support';
+  // Legacy Customer Support agents keep a view-only vendors list; Head of Customer
+  // Support now has full vendor module access (write enabled via ROLE_VENDOR_WRITE)
+  const isViewOnlySupport = currentUser.role === 'Customer Support';
   // BDM Support can add/edit contacts but not vendors
-  const canAddContact = (canWrite || currentUser.role === 'BDM_Support') && !isHeadSupport;
+  const canAddContact = canWrite || currentUser.role === 'BDM_Support';
 
   // Contact-to-vendor conversion
   const [convertTarget, setConvertTarget] = useState<VendorRow | null>(null);
@@ -69,7 +68,7 @@ export default function VendorManagementPage() {
   const filteredVendors = vendors.filter(v => {
     const matchSearch = !search || v.business_name.toLowerCase().includes(search.toLowerCase()) || v.contact_name.toLowerCase().includes(search.toLowerCase());
     const matchStage = filterStage === 'All' || v.stage === filterStage;
-    const matchView = (isCustomerSupportRole || viewMode === 'Vendors')
+    const matchView = (isViewOnlySupport || viewMode === 'Vendors')
       ? ['Onboarding', 'Active'].includes(v.stage)
       : ['Prospect', 'Lead', 'Qualified'].includes(v.stage);
     return matchSearch && matchStage && matchView;
@@ -150,6 +149,16 @@ export default function VendorManagementPage() {
       sla_status: 'Pending',
     } as any);
     addToast(`"${convertTarget.business_name}" converted to Vendor (Onboarding)`);
+    crmStore.addActivity({
+      type: 'vendor',
+      message: `Contact "${convertTarget.business_name}" converted to Vendor (Onboarding)`,
+      actor: crmStore.currentUser.name,
+      time: 'just now',
+      icon: 'ArrowRightCircleIcon',
+      color: 'text-green-500',
+      bg: 'bg-green-50',
+      brand: ((convertTarget as any).brand || 'Qwikkie') as any,
+    });
     setConvertTarget(null);
     loadData();
   }
@@ -171,6 +180,16 @@ export default function VendorManagementPage() {
         brand: form.brand,
       } as any);
       addToast(`Vendor "${form.businessName}" updated`);
+      crmStore.addActivity({
+        type: 'vendor',
+        message: `Vendor "${form.businessName}" updated (stage: ${form.stage}, SLA: ${form.slaStatus})`,
+        actor: currentUser.name,
+        time: 'just now',
+        icon: 'PencilSquareIcon',
+        color: 'text-blue-500',
+        bg: 'bg-blue-50',
+        brand: form.brand as any,
+      });
     } else {
       const num = `VD${Date.now()}`;
       await upsertVendor({
@@ -187,6 +206,16 @@ export default function VendorManagementPage() {
         brand: form.brand,
       } as any);
       addToast(`Vendor "${form.businessName}" added`);
+      crmStore.addActivity({
+        type: 'vendor',
+        message: `New vendor "${form.businessName}" added (stage: ${form.stage})`,
+        actor: currentUser.name,
+        time: 'just now',
+        icon: 'BuildingStorefrontIcon',
+        color: 'text-purple-500',
+        bg: 'bg-purple-50',
+        brand: form.brand as any,
+      });
     }
     setShowModal(false);
     loadData();
@@ -196,6 +225,16 @@ export default function VendorManagementPage() {
     if (!deleteTarget) return;
     await deleteVendor(deleteTarget.id);
     addToast('Vendor removed', 'info');
+    crmStore.addActivity({
+      type: 'vendor',
+      message: `Vendor "${deleteTarget.business_name}" removed`,
+      actor: currentUser.name,
+      time: 'just now',
+      icon: 'TrashIcon',
+      color: 'text-red-500',
+      bg: 'bg-red-50',
+      brand: ((deleteTarget as any).brand || 'Qwikkie') as any,
+    });
     setDeleteTarget(null);
     loadData();
   }
@@ -203,12 +242,32 @@ export default function VendorManagementPage() {
   async function updateStage(v: VendorRow, stage: string) {
     await upsertVendor({ vendor_number: v.vendor_number, stage });
     addToast(`${v.business_name} moved to ${stage}`);
+    crmStore.addActivity({
+      type: 'vendor',
+      message: `Vendor "${v.business_name}" moved to ${stage}`,
+      actor: currentUser.name,
+      time: 'just now',
+      icon: 'ArrowPathIcon',
+      color: 'text-amber-500',
+      bg: 'bg-amber-50',
+      brand: ((v as any).brand || 'Qwikkie') as any,
+    });
     loadData();
   }
 
   async function updateSLA(v: VendorRow, sla: string) {
     await upsertVendor({ vendor_number: v.vendor_number, sla_status: sla });
     addToast(`SLA status updated to ${sla}`);
+    crmStore.addActivity({
+      type: 'vendor',
+      message: `Vendor "${v.business_name}" SLA status set to ${sla}`,
+      actor: currentUser.name,
+      time: 'just now',
+      icon: 'DocumentTextIcon',
+      color: 'text-sky-500',
+      bg: 'bg-sky-50',
+      brand: ((v as any).brand || 'Qwikkie') as any,
+    });
     loadData();
   }
 
@@ -241,7 +300,7 @@ export default function VendorManagementPage() {
 
       <div className="space-y-6 fade-in">
         {/* View Mode Toggle — prominent tab buttons */}
-        {!isCustomerSupportRole && (
+        {!isViewOnlySupport && (
         <div className="flex items-center gap-1 p-1 bg-muted rounded-xl w-fit">
           <button
             onClick={() => { setViewMode('Contacts'); setSearch(''); setFilterStage('All'); setCurrentPage(1); setActiveTab('list'); }}
@@ -310,7 +369,7 @@ export default function VendorManagementPage() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: viewMode === 'Contacts' && !isCustomerSupportRole ? 'Total Contacts' : 'Total Vendors', value: filteredVendors.length.toString(), icon: 'BuildingOfficeIcon', color: 'bg-blue-50 border-blue-200 text-blue-700' },
+            { label: viewMode === 'Contacts' && !isViewOnlySupport ? 'Total Contacts' : 'Total Vendors', value: filteredVendors.length.toString(), icon: 'BuildingOfficeIcon', color: 'bg-blue-50 border-blue-200 text-blue-700' },
             { label: 'Active', value: filteredVendors.filter(v => v.stage === 'Active').length.toString(), icon: 'CheckCircleIcon', color: 'bg-green-50 border-green-200 text-green-700' },
             { label: 'Onboarding', value: filteredVendors.filter(v => v.stage === 'Onboarding').length.toString(), icon: 'ArrowPathIcon', color: 'bg-amber-50 border-amber-200 text-amber-700' },
             { label: 'Pending SLA', value: filteredVendors.filter(v => v.sla_status === 'Pending').length.toString(), icon: 'DocumentTextIcon', color: 'bg-red-50 border-red-200 text-red-700' },

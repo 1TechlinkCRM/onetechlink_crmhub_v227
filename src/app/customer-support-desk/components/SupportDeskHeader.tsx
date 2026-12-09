@@ -1,23 +1,17 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import Icon from '@/components/ui/AppIcon';
 import { createClient } from '@/lib/supabase/client';
-import { crmStore } from '@/lib/crmStore';
+import { crmStore, userFixedBrand, BRAND_SUPPORT_ROLES } from '@/lib/crmStore';
+import { fetchContacts, ContactRow } from '@/lib/supabase/crmService';
 
 interface Toast { id: number; msg: string; type: 'success' | 'info' | 'error' }
 
 const CHANNELS = ['Email', 'WhatsApp', 'Phone', 'App', 'Website', 'Instagram', 'X (Twitter)'];
 const TYPES = ['Complaint', 'Inquiry', 'Request'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
-
-// Customer support agents list
-const SUPPORT_AGENTS = [
-  { id: 'agent-ngozi', name: 'Ngozi Eze' },
-  { id: 'agent-emeka', name: 'Emeka Obi' },
-  { id: 'agent-adaora', name: 'Adaora Nwachukwu' },
-  { id: 'agent-tunde', name: 'Tunde Bakare' },
-  { id: 'agent-chidinma', name: 'Chidinma Eze' },
-];
+const SUPPORT_BRANDS = ['1Tech Academy', 'Qwikkie'] as const;
+type SupportBrand = typeof SUPPORT_BRANDS[number];
 
 // Valid ticket_source_type enum values in DB
 const VALID_SOURCES = ['Social Media', 'Live Chat', 'Email', 'Phone', 'WhatsApp', 'App', 'Website', 'X (Twitter)', 'Instagram'] as const;
@@ -34,22 +28,57 @@ interface SupportDeskHeaderProps {
   canCreateTicket?: boolean;
 }
 
+interface AgentOption {
+  id: string;
+  full_name: string;
+}
+
 export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech Academy', canCreateTicket = true }: SupportDeskHeaderProps) {
   const [showNewTicket, setShowNewTicket] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [brandContacts, setBrandContacts] = useState<ContactRow[]>([]);
+  const [brandAgents, setBrandAgents] = useState<AgentOption[]>([]);
   const [form, setForm] = useState({
-    contact: '', company: '', subject: '', type: 'Inquiry', channel: 'Email', priority: 'Medium',
+    contactId: '',
+    company: '', subject: '', type: 'Inquiry', channel: 'Email', priority: 'Medium',
     assignedAgent: '',
-    brand: '1Tech Academy' as '1Tech Academy',
+    brand: brandView as SupportBrand,
   });
 
   const currentUser = crmStore.currentUser;
   const isHeadCS = currentUser.role === 'Head of Customer Support';
-  const isAdmin = currentUser.role === 'CRM Admin';
+  const isAdmin = currentUser.role === 'CRM Admin' || currentUser.role === 'System Admin';
+  // Brand-locked agents always create tickets for their own brand — no dropdown
+  const fixedBrand = userFixedBrand(currentUser.role);
+  const canChooseBrand = (isHeadCS || isAdmin) && !fixedBrand;
+  const activeBrand: SupportBrand = (fixedBrand as SupportBrand) || form.brand;
   // Support users can only assign to themselves; Head of CS and Admin can assign to any agent
   const canAssignToOthers = isHeadCS || isAdmin;
+
+  // Load the selected brand's contacts + active agents whenever the brand changes
+  useEffect(() => {
+    if (!showNewTicket) return;
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const [contactsRes, agentsRes] = await Promise.all([
+        fetchContacts({ brand: activeBrand }),
+        supabase
+          .from('user_profiles')
+          .select('id, full_name')
+          .in('role', ['Customer Support', 'Customer Support 1Tech Academy', 'Customer Support Qwikkie', 'Head of Customer Support'])
+          .eq('brand', activeBrand)
+          .eq('is_active', true)
+          .order('full_name'),
+      ]);
+      if (cancelled) return;
+      setBrandContacts(contactsRes || []);
+      setBrandAgents((agentsRes.data as AgentOption[]) || []);
+    })();
+    return () => { cancelled = true; };
+  }, [showNewTicket, activeBrand]);
 
   function addToast(msg: string, type: Toast['type'] = 'success') {
     const id = Date.now();
@@ -57,10 +86,16 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
   }
 
+  function handleBrandChange(next: SupportBrand) {
+    // Changing brand clears prior contact / agent selections and reloads dropdowns
+    setForm(f => ({ ...f, brand: next, contactId: '', assignedAgent: '' }));
+  }
+
   function validateForm() {
     const errors: Record<string, string> = {};
-    if (!form.contact.trim()) errors.contact = 'Contact name is required';
+    if (!form.contactId) errors.contact = 'Please select a contact for this brand';
     if (!form.subject.trim()) errors.subject = 'Subject is required';
+    if (!canChooseBrand && !activeBrand) errors.brand = 'Brand is required';
     return errors;
   }
 
@@ -76,6 +111,21 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
 
     try {
       const supabase = createClient();
+
+      // ── Backend validation: brand / contact / agent consistency ──
+      // Re-fetch the chosen contact and confirm it really belongs to the
+      // selected brand (RLS also scopes this query to the caller's brand).
+      const selectedContact = brandContacts.find(c => c.id === form.contactId);
+      const { data: contactCheck } = await supabase
+        .from('contacts')
+        .select('id, full_name, brand')
+        .eq('id', form.contactId)
+        .maybeSingle();
+      if (!contactCheck || contactCheck.brand !== activeBrand) {
+        setFormErrors({ contact: 'Selected contact does not belong to this brand' });
+        setSaving(false);
+        return;
+      }
 
       // Generate a unique ticket number using timestamp + random suffix
       const timestamp = Date.now().toString(36).toUpperCase();
@@ -102,29 +152,39 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
 
       const validSource = toValidSource(form.channel);
 
-      // Determine assigned agent UUID from DB if agent name selected
+      // Determine assigned agent UUID — verified against the selected brand
       let assignedToId: string | null = null;
       let assignedByIdForTicket: string | null = null;
+      let assignedAgentName = '';
 
       if (canAssignToOthers && form.assignedAgent) {
-        // Head of CS / Admin: can assign to any selected agent
+        const agentOption = brandAgents.find(a => a.id === form.assignedAgent);
         const { data: agentProfile } = await supabase
           .from('user_profiles')
-          .select('id')
-          .ilike('full_name', form.assignedAgent)
+          .select('id, full_name, brand')
+          .eq('id', form.assignedAgent)
+          .eq('brand', activeBrand)
+          .eq('is_active', true)
           .maybeSingle();
-        assignedToId = agentProfile?.id || null;
+        if (!agentProfile) {
+          setFormErrors({ assignedAgent: 'Selected agent is not an active agent of this brand' });
+          setSaving(false);
+          return;
+        }
+        assignedToId = agentProfile.id;
+        assignedAgentName = agentOption?.full_name || agentProfile.full_name;
         assignedByIdForTicket = createdBy;
       } else if (!canAssignToOthers && form.assignedAgent === 'self') {
         // Regular support user: can only assign to themselves
         assignedToId = createdBy;
+        assignedAgentName = currentUser.name;
         assignedByIdForTicket = createdBy;
       }
 
       const ticketPayload: Record<string, unknown> = {
         ticket_number: ticketNum,
         subject: form.subject.trim(),
-        contact_name: form.contact.trim(),
+        contact_name: (contactCheck.full_name as string) || selectedContact?.full_name || '',
         company: form.company.trim() || null,
         ticket_type: form.type,
         channel: validSource,
@@ -134,7 +194,7 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
         sla_deadline: slaDeadline,
         sla_minutes_left: slaMinutesLeft,
         created_by: createdBy,
-        brand: '1Tech Academy',
+        brand: activeBrand,
       };
 
       if (assignedToId) {
@@ -154,22 +214,23 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
         addToast(`Failed to create ticket: ${error.message}`, 'error');
       } else {
         const createdTicketNum = data?.ticket_number || ticketNum;
-        const agentMsg = (canAssignToOthers && form.assignedAgent) ? ` · Assigned to ${form.assignedAgent}` : (form.assignedAgent === 'self' ? ' · Assigned to yourself' : '');
+        const agentMsg = assignedToId ? ` · Assigned to ${assignedAgentName}` : '';
         addToast(`Ticket ${createdTicketNum} created and shared with support team${agentMsg}`);
         // Update crmStore activity feed
         crmStore.addActivity({
           type: 'ticket',
-          message: `New ticket ${createdTicketNum} created — ${form.subject.trim()}${agentMsg}`,
+          message: `New ticket ${createdTicketNum} created for ${activeBrand} — ${form.subject.trim()}${agentMsg}`,
           actor: crmStore.currentUser.name,
           time: 'just now',
           icon: 'TicketIcon',
           color: 'text-blue-500',
           bg: 'bg-blue-50',
           department: 'Support',
+          brand: activeBrand,
         });
 
         // Reset form and close modal
-        setForm({ contact: '', company: '', subject: '', type: 'Inquiry', channel: 'Email', priority: 'Medium', assignedAgent: '', brand: '1Tech Academy' });
+        setForm({ contactId: '', company: '', subject: '', type: 'Inquiry', channel: 'Email', priority: 'Medium', assignedAgent: '', brand: brandView });
         setShowNewTicket(false);
         onTicketCreated?.();
       }
@@ -179,7 +240,7 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
     } finally {
       setSaving(false);
     }
-  }, [form, onTicketCreated, canAssignToOthers]);
+  }, [form, onTicketCreated, canAssignToOthers, activeBrand, brandAgents, brandContacts, currentUser.name, brandView]);
 
   return (
     <>
@@ -224,32 +285,48 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
               </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-4">
-              {/* Brand — fixed to 1Tech Academy only */}
-              <div className="flex items-center gap-2 p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                <Icon name="BuildingOfficeIcon" size={15} className="text-purple-600 flex-shrink-0" />
-                <p className="text-xs text-purple-700 font-medium">Brand: <span className="font-bold">1Tech Academy</span></p>
+              {/* Brand — mandatory dropdown for Head of CS / Admin; fixed for brand-locked agents */}
+              {canChooseBrand ? (
+                <div>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Brand *</label>
+                  <select
+                    value={form.brand}
+                    onChange={e => handleBrandChange(e.target.value as SupportBrand)}
+                    className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {SUPPORT_BRANDS.map(b => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                  <Icon name="BuildingOfficeIcon" size={15} className="text-purple-600 flex-shrink-0" />
+                  <p className="text-xs text-purple-700 font-medium">Brand: <span className="font-bold">{activeBrand}</span></p>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Contact *</label>
+                <select
+                  value={form.contactId}
+                  onChange={e => setForm(f => ({ ...f, contactId: e.target.value }))}
+                  className={`w-full px-3 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary ${formErrors.contact ? 'border-red-400' : 'border-border'}`}
+                >
+                  <option value="">— Select a {activeBrand} contact —</option>
+                  {brandContacts.map(c => (
+                    <option key={c.id} value={c.id}>{c.full_name}{c.email ? ` (${c.email})` : ''}</option>
+                  ))}
+                </select>
+                {formErrors.contact && <p className="text-xs text-red-600 mt-1">{formErrors.contact}</p>}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Contact Name *</label>
-                  <input
-                    value={form.contact}
-                    onChange={e => setForm(f => ({ ...f, contact: e.target.value }))}
-                    placeholder="e.g. Oluwaseun Adeyemi"
-                    className={`w-full px-3 py-2 text-sm border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary ${formErrors.contact ? 'border-red-400' : 'border-border'}`}
-                  />
-                  {formErrors.contact && <p className="text-xs text-red-600 mt-1">{formErrors.contact}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Company / Account</label>
-                  <input
-                    value={form.company}
-                    onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
-                    placeholder="e.g. 1Tech Academy Student"
-                    className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Company / Account</label>
+                <input
+                  value={form.company}
+                  onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
+                  placeholder="e.g. 1Tech Academy Student"
+                  className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Subject / Issue *</label>
@@ -288,11 +365,11 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Assigned Agent</label>
                   {canAssignToOthers ? (
-                    // Head of CS / Admin: can assign to any agent
+                    // Head of CS / Admin: only active agents of the selected brand
                     <select value={form.assignedAgent} onChange={e => setForm(f => ({ ...f, assignedAgent: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary">
+                      className={`w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary ${formErrors.assignedAgent ? 'border-red-400' : ''}`}>
                       <option value="">— Unassigned —</option>
-                      {SUPPORT_AGENTS.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
+                      {brandAgents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
                     </select>
                   ) : (
                     // Regular support user: can only assign to self
@@ -302,6 +379,7 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
                       <option value="self">Assign to myself</option>
                     </select>
                   )}
+                  {formErrors.assignedAgent && <p className="text-xs text-red-600 mt-1">{formErrors.assignedAgent}</p>}
                 </div>
               </div>
 
@@ -309,8 +387,8 @@ export default function SupportDeskHeader({ onTicketCreated, brandView = '1Tech 
               <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <Icon name="InformationCircleIcon" size={15} className="text-blue-600 flex-shrink-0 mt-0.5" />
                 <p className="text-xs text-blue-700">
-                  This ticket will be automatically visible to all customer-support team members.
-                  {canAssignToOthers && form.assignedAgent && ` It will be assigned to ${form.assignedAgent}.`}
+                  This {activeBrand} ticket will be automatically visible to the {activeBrand} customer-support team.
+                  {canAssignToOthers && form.assignedAgent && ` It will be assigned to ${brandAgents.find(a => a.id === form.assignedAgent)?.full_name || 'the selected agent'}.`}
                   {!canAssignToOthers && form.assignedAgent === 'self' && ' It will be assigned to you.'}
                 </p>
               </div>
